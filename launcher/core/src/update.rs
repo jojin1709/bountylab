@@ -179,19 +179,25 @@ fn archive_err(e: impl std::fmt::Display) -> LabError {
 }
 
 /// Join an archive entry path under `dest`, refusing anything that could
-/// escape it (absolute paths, drive prefixes, `..`).
+/// escape it (absolute paths, drive prefixes, `..`). Plain `.` components
+/// (`./lab.yml`, produced by `tar -C dir .`) are harmless and skipped.
 fn safe_join(dest: &Path, entry: &Path) -> Option<PathBuf> {
-    if entry.as_os_str().is_empty() || entry.is_absolute() {
+    if entry.as_os_str().is_empty() {
         return None;
     }
     let mut out = dest.to_path_buf();
+    let mut pushed = false;
     for component in entry.components() {
         match component {
-            Component::Normal(part) => out.push(part),
-            _ => return None, // RootDir, Prefix, ParentDir, CurDir
+            Component::Normal(part) => {
+                out.push(part);
+                pushed = true;
+            }
+            Component::CurDir => {}
+            Component::RootDir | Component::Prefix(_) | Component::ParentDir => return None,
         }
     }
-    Some(out)
+    pushed.then_some(out)
 }
 
 /// Extract a tar.gz archive, only regular files and directories, and
@@ -258,6 +264,16 @@ mod tests {
         assert_eq!(safe_join(dest, Path::new("a/../../evil.txt")), None);
         assert_eq!(safe_join(dest, Path::new("")), None);
         assert_eq!(safe_join(dest, Path::new(".")), None);
+        // `tar -C dir .` archives start entries with `./` — allowed.
+        assert_eq!(
+            safe_join(dest, Path::new("./lab.yml")),
+            Some(dest.join("lab.yml"))
+        );
+        assert_eq!(
+            safe_join(dest, Path::new("./src/./api/server.js")),
+            Some(dest.join("src").join("api").join("server.js"))
+        );
+        assert_eq!(safe_join(dest, Path::new("./../evil.txt")), None);
         if cfg!(windows) {
             assert_eq!(
                 safe_join(dest, Path::new("C:/Windows/System32/evil.dll")),

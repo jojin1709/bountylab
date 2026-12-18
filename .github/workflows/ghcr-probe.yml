@@ -19,3 +19,6 @@ jobs:
           docker pull alpine:3.20
           docker tag alpine:3.20 "ghcr.io/jojin1709/bountylab-probe:ci"
           docker push "ghcr.io/jojin1709/bountylab-probe:ci"
+          # Diagnostic: the exact name the labs workflow failed on.
+          docker tag alpine:3.20 "ghcr.io/jojin1709/bountylab-paynest-api:latest"
+          docker push "ghcr.io/jojin1709/bountylab-paynest-api:latest"
