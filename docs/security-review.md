@@ -46,6 +46,15 @@ Anyone who can talk to the Docker API is effectively administrator on the
 machine. BountyLab uses that power for its purpose. The launcher never
 mounts the daemon socket into a lab container (and now refuses such mounts).
 
+### SR-4 (low, reviewed) — installer hooks edit PATH and can run winget
+
+`installer-hooks.nsh` appends the install directory to the user PATH and
+removes it on uninstall (whole-entry matching, `WM_SETTINGCHANGE` broadcast,
+no system-wide hive unless the bundle is built per-machine). The Docker
+check only prompts in interactive installs (`IfSilent` skips it), and the
+`winget install` it can run is a fixed argument vector for
+`Docker.DockerDesktop` after an explicit MessageBox confirmation.
+
 ## Verified controls
 
 - **No shell from lab data.** `docker compose` is always spawned with a

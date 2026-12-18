@@ -6,10 +6,10 @@
 use std::path::{Path, PathBuf};
 
 use launcher_core::{
-    Lab, compose, docker, find_lab, find_labs_dir, hosts, load_all, progress, proxy, update,
+    Lab, compose, docker, find_lab, find_labs_dir, hosts, load_all, progress, proxy, system, update,
 };
 use serde::Serialize;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
@@ -148,6 +148,16 @@ pub struct UpdateView {
     pub unchanged: Vec<String>,
 }
 
+#[derive(Serialize)]
+pub struct SystemStatus {
+    pub wsl_available: bool,
+    pub wsl_detail: String,
+    pub wslconfig_path: String,
+    pub wslconfig_exists: bool,
+    pub wslconfig_memory: Option<String>,
+    pub wslconfig_processors: Option<String>,
+}
+
 fn summary_of(lab: &Lab, store: &progress::Progress) -> LabSummary {
     let p = store.lab(&lab.id);
     LabSummary {
@@ -170,9 +180,10 @@ fn summary_of(lab: &Lab, store: &progress::Progress) -> LabSummary {
 // --------------------------------------------------------------- basics
 
 /// Best guess for the labs folder: `BOUNTYLAB_LABS_DIR`, then a `labs`
-/// folder above the current directory, then `~/.bountylab/labs`.
+/// folder above the current directory, then `~/.bountylab/labs` (seeded
+/// from the labs bundled with the installer on first run).
 #[tauri::command]
-pub async fn default_labs_dir() -> String {
+pub async fn default_labs_dir(app: AppHandle) -> String {
     if let Ok(dir) = std::env::var("BOUNTYLAB_LABS_DIR")
         && !dir.trim().is_empty()
     {
@@ -182,9 +193,35 @@ pub async fn default_labs_dir() -> String {
     if let Ok(dir) = find_labs_dir(&cwd) {
         return dir.display().to_string();
     }
-    progress::home_dir()
-        .map(|home| home.join(".bountylab").join("labs").display().to_string())
-        .unwrap_or_else(|_| "labs".to_string())
+    if let Ok(home) = progress::home_dir() {
+        let user_labs = home.join(".bountylab").join("labs");
+        if !user_labs.exists()
+            && let Ok(resource) = app.path().resource_dir()
+        {
+            let bundled = resource.join("labs");
+            if bundled.is_dir() {
+                let _ = copy_dir(&bundled, &user_labs);
+            }
+        }
+        return user_labs.display().to_string();
+    }
+    "labs".to_string()
+}
+
+/// Recursively copy a directory (used to seed the user's labs folder from
+/// the read-only resources bundled with the installer).
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(to)?;
+    for entry in std::fs::read_dir(from)? {
+        let entry = entry?;
+        let target = to.join(entry.file_name());
+        if entry.file_type()?.is_dir() {
+            copy_dir(&entry.path(), &target)?;
+        } else {
+            std::fs::copy(entry.path(), target)?;
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -532,4 +569,71 @@ pub async fn update_labs(app: AppHandle, labs_dir: String) -> Result<UpdateView,
         updated: report.updated,
         unchanged: report.unchanged,
     })
+}
+
+// ---------------------------------------------------------------- setup
+
+/// WSL2 availability and `.wslconfig` limits, for the Setup check screen.
+#[tauri::command]
+pub async fn system_status() -> Result<SystemStatus, String> {
+    let wsl = tokio::task::spawn_blocking(system::wsl_status)
+        .await
+        .map_err(err)?;
+    let config = system::wslconfig_info().map_err(err)?;
+    Ok(SystemStatus {
+        wsl_available: wsl.available,
+        wsl_detail: wsl.detail,
+        wslconfig_path: config.path.display().to_string(),
+        wslconfig_exists: config.exists,
+        wslconfig_memory: config.memory,
+        wslconfig_processors: config.processors,
+    })
+}
+
+/// Write a recommended `.wslconfig` (never overwrites an existing memory limit).
+#[tauri::command]
+pub async fn write_wslconfig() -> Result<String, String> {
+    tokio::task::spawn_blocking(system::write_recommended_wslconfig)
+        .await
+        .map_err(err)?
+        .map_err(err)
+}
+
+/// Install Docker Desktop with winget (fixed argv, no shell).
+#[tauri::command]
+pub async fn install_docker(app: AppHandle) -> Result<String, String> {
+    emit(&app, "setup", "installing Docker Desktop with winget…");
+    let output = tokio::task::spawn_blocking(|| {
+        std::process::Command::new("winget.exe")
+            .args([
+                "install",
+                "-e",
+                "--id",
+                "Docker.DockerDesktop",
+                "--accept-package-agreements",
+                "--accept-source-agreements",
+            ])
+            .output()
+    })
+    .await
+    .map_err(err)?
+    .map_err(|e| format!("could not run winget: {e}"))?;
+
+    if output.status.success() {
+        Ok("Docker Desktop installed (a reboot may be required)".to_string())
+    } else {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        let text = if stderr.trim().is_empty() {
+            stdout
+        } else {
+            stderr
+        };
+        let tail: String = text.chars().rev().take(800).collect();
+        Err(format!(
+            "winget exited with {}: {}",
+            output.status,
+            tail.chars().rev().collect::<String>().trim()
+        ))
+    }
 }

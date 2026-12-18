@@ -22,6 +22,9 @@ pub fn run() {
             commands::hosts_add,
             commands::hosts_remove,
             commands::update_labs,
+            commands::system_status,
+            commands::write_wslconfig,
+            commands::install_docker,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the BountyLab app");

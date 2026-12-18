@@ -139,7 +139,21 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
 fn resolve_dir(dir: Option<PathBuf>) -> anyhow::Result<PathBuf> {
     Ok(match dir {
         Some(dir) => dir,
-        None => find_labs_dir(&std::env::current_dir()?)?,
+        None => match find_labs_dir(&std::env::current_dir()?) {
+            Ok(dir) => dir,
+            // Installed CLI: labs usually live in the user profile.
+            Err(_) => {
+                let user_labs = progress::home_dir()?.join(".bountylab").join("labs");
+                if user_labs.is_dir() {
+                    user_labs
+                } else {
+                    return Err(LabError::LabsDirNotFound {
+                        start: std::env::current_dir()?,
+                    }
+                    .into());
+                }
+            }
+        },
     })
 }
 
@@ -273,6 +287,42 @@ async fn doctor(labs_dir: &Path) -> anyhow::Result<()> {
             println!("{} docker engine: {}", cross(), err.to_string().red());
             println!("   hint: install and start Docker Desktop, then re-run doctor");
         }
+    }
+
+    // WSL2 (required by Docker Desktop's default backend)
+    let wsl = launcher_core::system::wsl_status();
+    if wsl.available {
+        println!("{} WSL2: {}", tick(), wsl.detail);
+    } else {
+        println!(
+            "{} WSL2: {}",
+            "[--]".dimmed(),
+            if wsl.detail.is_empty() {
+                "not available (run `wsl --install` in an admin terminal)".to_string()
+            } else {
+                wsl.detail
+            }
+        );
+        println!(
+            "   hint: `wsl --install` (admin) enables WSL2; Docker Desktop needs it or Hyper-V"
+        );
+    }
+
+    // .wslconfig memory limit (optional, keeps the WSL VM in check)
+    match launcher_core::system::wslconfig_info() {
+        Ok(config) => match &config.memory {
+            Some(memory) => println!(
+                "{} .wslconfig: memory={memory} ({})",
+                tick(),
+                config.path.display()
+            ),
+            None => println!(
+                "{} .wslconfig: no memory limit set ({})",
+                "[--]".dimmed(),
+                config.path.display()
+            ),
+        },
+        Err(err) => println!("{} .wslconfig: {}", cross(), err.to_string().red()),
     }
 
     // docker compose CLI

@@ -9,6 +9,7 @@ pub mod lab;
 pub mod loader;
 pub mod progress;
 pub mod proxy;
+pub mod system;
 pub mod update;
 
 pub use error::LabError;

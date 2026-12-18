@@ -40,7 +40,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: launcher/app/src-tauri
+          workspaces: |
+            launcher
+            launcher/app/src-tauri
       - uses: pnpm/action-setup@v4
         with:
           version: 12

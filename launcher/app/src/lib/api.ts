@@ -95,6 +95,15 @@ export interface UpdateView {
   unchanged: string[];
 }
 
+export interface SystemStatus {
+  wsl_available: boolean;
+  wsl_detail: string;
+  wslconfig_path: string;
+  wslconfig_exists: boolean;
+  wslconfig_memory: string | null;
+  wslconfig_processors: string | null;
+}
+
 export const api = {
   defaultLabsDir: () => invoke<string>('default_labs_dir'),
   listLabs: (labsDir: string) => invoke<LabSummary[]>('list_labs', { labsDir }),
@@ -115,5 +124,8 @@ export const api = {
   hostsStatus: (labsDir: string) => invoke<HostsStatus>('hosts_status', { labsDir }),
   hostsAdd: (labsDir: string) => invoke<string>('hosts_add', { labsDir }),
   hostsRemove: (labsDir: string) => invoke<string>('hosts_remove', { labsDir }),
-  updateLabs: (labsDir: string) => invoke<UpdateView>('update_labs', { labsDir })
+  updateLabs: (labsDir: string) => invoke<UpdateView>('update_labs', { labsDir }),
+  systemStatus: () => invoke<SystemStatus>('system_status'),
+  writeWslconfig: () => invoke<string>('write_wslconfig'),
+  installDocker: () => invoke<string>('install_docker')
 };

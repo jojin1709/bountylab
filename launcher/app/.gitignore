@@ -6,3 +6,6 @@ build/
 # tauri
 src-tauri/target/
 src-tauri/gen/
+
+# staged CLI binary for Tauri externalBin bundling
+src-tauri/binaries/
