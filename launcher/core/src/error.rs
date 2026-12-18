@@ -50,9 +50,10 @@ pub enum LabError {
         source: serde_yaml::Error,
     },
 
-    /// The compose file publishes ports outside `127.0.0.1`.
-    #[error("refusing to start {path}: unsafe port bindings:\n  - {problems}")]
-    UnsafePorts { path: PathBuf, problems: String },
+    /// The compose file publishes ports outside `127.0.0.1` or asks for
+    /// dangerous container settings.
+    #[error("refusing to start {path}: unsafe compose settings:\n  - {problems}")]
+    UnsafeCompose { path: PathBuf, problems: String },
 
     /// The Docker engine is unreachable.
     #[error("Docker is not available: {0}")]

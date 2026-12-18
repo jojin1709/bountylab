@@ -1,0 +1,92 @@
+name: release
+
+# Builds the CLI and the desktop app on a version tag (v*) and publishes
+# the binaries, the Windows installer and SHA-256 checksums.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  cli:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher
+      - name: Build CLI
+        working-directory: launcher
+        run: cargo build --release -p bountylab-cli
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bountylab-cli
+          path: launcher/target/release/bountylab.exe
+          if-no-files-found: error
+
+  app:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: launcher/app/src-tauri
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: launcher/app/pnpm-lock.yaml
+      - name: Install frontend deps
+        working-directory: launcher/app
+        run: pnpm install --frozen-lockfile
+      - name: Build desktop app + installer
+        working-directory: launcher/app
+        run: pnpm tauri build
+      - name: Find installers
+        id: installers
+        shell: bash
+        run: |
+          set -euo pipefail
+          find launcher/app/src-tauri/target/release/bundle -type f \( -name '*.exe' -o -name '*.msi' \) -print
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bountylab-app
+          path: |
+            launcher/app/src-tauri/target/release/bundle/nsis/*.exe
+            launcher/app/src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+
+  publish:
+    needs: [cli, app]
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: SHA-256 checksums
+        shell: pwsh
+        run: |
+          Get-ChildItem artifacts -File | ForEach-Object {
+            $hash = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower()
+            "$hash  $($_.Name)"
+          } | Set-Content artifacts/SHA256SUMS.txt
+          Get-Content artifacts/SHA256SUMS.txt
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true

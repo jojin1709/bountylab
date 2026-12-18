@@ -23,6 +23,18 @@ struct ComposeFile {
 struct ComposeService {
     #[serde(default)]
     ports: Vec<PortSpec>,
+    #[serde(default)]
+    privileged: Option<bool>,
+    #[serde(default)]
+    network_mode: Option<String>,
+    #[serde(default)]
+    pid: Option<String>,
+    #[serde(default)]
+    devices: Vec<String>,
+    #[serde(default)]
+    cap_add: Vec<String>,
+    #[serde(default)]
+    volumes: Vec<VolumeSpec>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -44,6 +56,20 @@ enum StringOrNumber {
     Num(u64),
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum VolumeSpec {
+    /// Short syntax: `SOURCE:TARGET[:MODE]` (source may be a named volume).
+    Short(String),
+    /// Long syntax (extra keys like `read_only` are ignored).
+    Long {
+        #[serde(default)]
+        source: Option<String>,
+        #[serde(default, rename = "type")]
+        kind: Option<String>,
+    },
+}
+
 impl std::fmt::Display for StringOrNumber {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -53,30 +79,39 @@ impl std::fmt::Display for StringOrNumber {
     }
 }
 
-/// Read a compose file and return a list of unsafe-port problems
-/// (empty list = safe). Unreadable or unparseable files are errors.
+/// Read a compose file and refuse it when anything is unsafe: ports not
+/// loopback-bound, privileged mode, host namespaces, devices, dangerous
+/// capabilities, or bind mounts of host paths outside the lab folder.
 pub fn check_compose_file(path: &Path) -> Result<(), LabError> {
     let text = std::fs::read_to_string(path).map_err(|source| LabError::Read {
         path: path.to_path_buf(),
         source,
     })?;
-    let problems = port_problems(&text).map_err(|source| LabError::ComposeParse {
+    let problems = policy_problems(&text).map_err(|source| LabError::ComposeParse {
         path: path.to_path_buf(),
         source,
     })?;
     if problems.is_empty() {
         Ok(())
     } else {
-        Err(LabError::UnsafePorts {
+        Err(LabError::UnsafeCompose {
             path: path.to_path_buf(),
             problems: problems.join("\n  - "),
         })
     }
 }
 
-/// Analyze compose YAML text. `Ok(vec)` lists every unsafe binding
-/// (empty = safe); `Err` means the file could not be parsed — which is
-/// itself a refusal to start (fail closed).
+/// Every safety problem in a compose file (empty = safe).
+pub fn policy_problems(yaml: &str) -> Result<Vec<String>, serde_yaml::Error> {
+    let file: ComposeFile = serde_yaml::from_str(yaml)?;
+    let mut problems = problems_in(&file);
+    problems.extend(hardening_problems(&file));
+    Ok(problems)
+}
+
+/// Analyze compose YAML text for unsafe port bindings only. `Ok(vec)`
+/// lists every unsafe binding (empty = safe); `Err` means the file could
+/// not be parsed — which is itself a refusal to start (fail closed).
 pub fn port_problems(yaml: &str) -> Result<Vec<String>, serde_yaml::Error> {
     let file: ComposeFile = serde_yaml::from_str(yaml)?;
     Ok(problems_in(&file))
@@ -92,6 +127,113 @@ fn problems_in(file: &ComposeFile) -> Vec<String> {
         }
     }
     problems
+}
+
+/// Container-hardening checks: a lab must stay a sandboxed web app, not
+/// a way to take over the host.
+fn hardening_problems(file: &ComposeFile) -> Vec<String> {
+    let mut problems = Vec::new();
+    for (service, cfg) in &file.services {
+        if cfg.privileged == Some(true) {
+            problems.push(format!(
+                "service '{service}': privileged: true gives the container full host access"
+            ));
+        }
+        if cfg.network_mode.as_deref() == Some("host") {
+            problems.push(format!(
+                "service '{service}': network_mode: host shares the host network"
+            ));
+        }
+        if cfg.pid.as_deref() == Some("host") {
+            problems.push(format!(
+                "service '{service}': pid: host shares the host process namespace"
+            ));
+        }
+        for device in &cfg.devices {
+            problems.push(format!(
+                "service '{service}': device {device:?} exposes host hardware"
+            ));
+        }
+        for cap in &cfg.cap_add {
+            if cap == "ALL" || cap == "SYS_ADMIN" {
+                problems.push(format!(
+                    "service '{service}': cap_add {cap:?} is too powerful for a lab"
+                ));
+            }
+        }
+        for (index, volume) in cfg.volumes.iter().enumerate() {
+            if let Some(reason) = volume_problem(volume) {
+                problems.push(format!("service '{service}' volumes[{index}]: {reason}"));
+            }
+        }
+    }
+    problems
+}
+
+/// True for `C:` / `C:\` style Windows drive prefixes.
+fn has_drive_prefix(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+}
+
+/// A bind mount is allowed only when it stays inside the lab folder.
+fn volume_problem(volume: &VolumeSpec) -> Option<String> {
+    match volume {
+        VolumeSpec::Short(text) => {
+            if text.contains("docker.sock") || text.contains("docker_engine") {
+                return Some(format!("mounts the Docker socket ({text:?})"));
+            }
+            if !text.contains(':') {
+                return None; // anonymous volume: container path only
+            }
+            let source = if has_drive_prefix(text) {
+                // "C:\host\dir:/container" → source ends at the next ':'
+                match text[2..].find(':') {
+                    Some(index) => &text[..2 + index],
+                    None => text.as_str(),
+                }
+            } else {
+                text.split(':').next().unwrap_or("")
+            };
+            check_mount_source(source)
+        }
+        VolumeSpec::Long { source, kind } => {
+            let source = source.as_deref()?;
+            if kind.as_deref() == Some("bind") || looks_like_path(source) {
+                check_mount_source(source)
+            } else {
+                None // named volume
+            }
+        }
+    }
+}
+
+fn looks_like_path(source: &str) -> bool {
+    source.starts_with('.')
+        || source.starts_with('/')
+        || source.starts_with('\\')
+        || source.contains('/')
+        || source.contains('\\')
+        || has_drive_prefix(source)
+}
+
+fn check_mount_source(source: &str) -> Option<String> {
+    let source = source.trim();
+    if source.is_empty() || !looks_like_path(source) {
+        return None; // named volume
+    }
+    if source.contains("docker.sock") || source.contains("docker_engine") {
+        return Some(format!("mounts the Docker socket ({source:?})"));
+    }
+    if has_drive_prefix(source) || source.starts_with('/') || source.starts_with('\\') {
+        return Some(format!(
+            "mounts an absolute host path ({source:?}); keep mounts inside the lab folder"
+        ));
+    }
+    if source.split(['/', '\\']).any(|part| part == "..") {
+        return Some(format!("mounts a path outside the lab folder ({source:?})"));
+    }
+    None
 }
 
 /// One service's published host port, proven to bind loopback.
@@ -117,7 +259,7 @@ pub fn published_ports(path: &Path) -> Result<Vec<ServicePort>, LabError> {
         })?;
     let problems = problems_in(&file);
     if !problems.is_empty() {
-        return Err(LabError::UnsafePorts {
+        return Err(LabError::UnsafeCompose {
             path: path.to_path_buf(),
             problems: problems.join("\n  - "),
         });
@@ -397,6 +539,81 @@ mod tests {
                 !ports.iter().any(|p| p.service == "db"),
                 "db publishes no ports"
             );
+        }
+    }
+
+    fn policy(yaml: &str) -> Vec<String> {
+        policy_problems(yaml).expect("yaml must parse")
+    }
+
+    #[test]
+    fn rejects_privileged_and_host_namespaces() {
+        assert!(!policy("services:\n  web:\n    privileged: true\n").is_empty());
+        assert!(!policy("services:\n  web:\n    network_mode: host\n").is_empty());
+        assert!(!policy("services:\n  web:\n    pid: host\n").is_empty());
+        assert!(!policy("services:\n  web:\n    cap_add: [ALL]\n").is_empty());
+        assert!(!policy("services:\n  web:\n    cap_add: [SYS_ADMIN]\n").is_empty());
+        assert!(!policy("services:\n  web:\n    devices: [\"/dev/sda\"]\n").is_empty());
+        // Normal settings stay allowed.
+        assert!(
+            policy("services:\n  web:\n    image: nginx\n    cap_add: [NET_BIND_SERVICE]\n")
+                .is_empty()
+        );
+        assert!(policy("services:\n  web:\n    privileged: false\n").is_empty());
+    }
+
+    #[test]
+    fn rejects_host_path_mounts() {
+        // Docker socket (short and long syntax).
+        assert!(
+            !policy(
+                "services:\n  w:\n    volumes: [\"/var/run/docker.sock:/var/run/docker.sock\"]\n"
+            )
+            .is_empty()
+        );
+        assert!(
+            !policy(
+                "services:\n  w:\n    volumes:\n      - type: bind\n        source: /var/run/docker.sock\n        target: /sock\n"
+            )
+            .is_empty()
+        );
+        // Absolute host paths, both platforms.
+        assert!(!policy("services:\n  w:\n    volumes: [\"/etc:/host-etc\"]\n").is_empty());
+        assert!(!policy("services:\n  w:\n    volumes: [\"C:\\\\Users:/users\"]\n").is_empty());
+        // Escaping the lab folder.
+        assert!(!policy("services:\n  w:\n    volumes: [\"../../secret:/secret\"]\n").is_empty());
+        // Legitimate: named volumes and paths inside the lab folder.
+        assert!(
+            policy("services:\n  db:\n    volumes: [\"paynest-db:/var/lib/postgresql/data\"]\n")
+                .is_empty()
+        );
+        assert!(
+            policy(
+                "services:\n  web:\n    volumes: [\"./src/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro\"]\n"
+            )
+            .is_empty()
+        );
+        assert!(
+            policy(
+                "services:\n  web:\n    volumes: [\"data:/data\", \"./Caddyfile:/etc/caddy/Caddyfile:ro\"]\n"
+            )
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn real_compose_files_pass_the_full_policy() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../labs");
+        for file in [
+            "_template/docker-compose.yml",
+            "_proxy/docker-compose.yml",
+            "hello/docker-compose.yml",
+            "paynest/docker-compose.yml",
+        ] {
+            let path = root.join(file);
+            if path.exists() {
+                check_compose_file(&path).unwrap_or_else(|e| panic!("{file} must pass: {e}"));
+            }
         }
     }
 }
