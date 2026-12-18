@@ -79,6 +79,17 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+      - name: Stable download names
+        shell: pwsh
+        run: |
+          # The website links to releases/latest/download/<name>, so the
+          # asset names must not contain the version.
+          $setup = Get-ChildItem artifacts -Recurse -Filter 'BountyLab_*_x64-setup.exe' | Select-Object -First 1
+          $msi = Get-ChildItem artifacts -Recurse -Filter 'BountyLab_*_x64_en-US.msi' | Select-Object -First 1
+          if (-not $setup -or -not $msi) { throw 'installer artifacts not found' }
+          Copy-Item $setup.FullName artifacts/BountyLab_x64-setup.exe
+          Copy-Item $msi.FullName artifacts/BountyLab_x64_en-US.msi
+          Get-ChildItem artifacts -File | Select-Object Name, Length
       - name: SHA-256 checksums
         shell: pwsh
         run: |
