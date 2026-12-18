@@ -79,6 +79,10 @@ pub fn check_compose_file(path: &Path) -> Result<(), LabError> {
 /// itself a refusal to start (fail closed).
 pub fn port_problems(yaml: &str) -> Result<Vec<String>, serde_yaml::Error> {
     let file: ComposeFile = serde_yaml::from_str(yaml)?;
+    Ok(problems_in(&file))
+}
+
+fn problems_in(file: &ComposeFile) -> Vec<String> {
     let mut problems = Vec::new();
     for (service, cfg) in &file.services {
         for (index, port) in cfg.ports.iter().enumerate() {
@@ -87,7 +91,78 @@ pub fn port_problems(yaml: &str) -> Result<Vec<String>, serde_yaml::Error> {
             }
         }
     }
-    Ok(problems)
+    problems
+}
+
+/// One service's published host port, proven to bind loopback.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServicePort {
+    /// Compose service name (e.g. `web`, `api`).
+    pub service: String,
+    /// Host-side port the service publishes on `127.0.0.1`.
+    pub host_port: u16,
+}
+
+/// Extract every service's published loopback host port from a compose
+/// file. Fails closed: unsafe bindings or unparseable files are errors.
+pub fn published_ports(path: &Path) -> Result<Vec<ServicePort>, LabError> {
+    let text = std::fs::read_to_string(path).map_err(|source| LabError::Read {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let file: ComposeFile =
+        serde_yaml::from_str(&text).map_err(|source| LabError::ComposeParse {
+            path: path.to_path_buf(),
+            source,
+        })?;
+    let problems = problems_in(&file);
+    if !problems.is_empty() {
+        return Err(LabError::UnsafePorts {
+            path: path.to_path_buf(),
+            problems: problems.join("\n  - "),
+        });
+    }
+    let mut out = Vec::new();
+    for (service, cfg) in &file.services {
+        for port in &cfg.ports {
+            if let Some(host_port) = host_port_of(port) {
+                out.push(ServicePort {
+                    service: service.clone(),
+                    host_port,
+                });
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The host port a port entry publishes on, if it is statically known.
+fn host_port_of(spec: &PortSpec) -> Option<u16> {
+    match spec {
+        PortSpec::Long {
+            published: Some(published),
+            ..
+        } => first_u16(&published.to_string()),
+        PortSpec::Long {
+            published: None, ..
+        } => None,
+        PortSpec::Short(raw) => {
+            let text = match raw.split_once('/') {
+                Some((left, _proto)) => left,
+                None => raw,
+            };
+            let parts: Vec<&str> = text.split(':').collect();
+            match parts.len() {
+                3 => first_u16(parts[1]),
+                _ => None,
+            }
+        }
+    }
+}
+
+/// First number of `8080` or `8000-8010` (empty for `::8080` ephemeral).
+fn first_u16(text: &str) -> Option<u16> {
+    text.split('-').next()?.trim().parse().ok()
 }
 
 /// A single port entry is safe only when we can prove it binds loopback.
@@ -233,6 +308,95 @@ mod tests {
             if path.exists() {
                 check_compose_file(&path).unwrap_or_else(|e| panic!("{file} must be safe: {e}"));
             }
+        }
+    }
+
+    #[test]
+    fn extracts_published_host_ports() {
+        let yaml = "services:\n  web:\n    ports: [\"127.0.0.1:18081:80\"]\n  api:\n    ports: [\"127.0.0.1:18082:3000\"]\n  db:\n    image: postgres:16\n";
+        let file: ComposeFile = serde_yaml::from_str(yaml).unwrap();
+        let mut ports = Vec::new();
+        for (service, cfg) in &file.services {
+            for port in &cfg.ports {
+                if let Some(host_port) = host_port_of(port) {
+                    ports.push(ServicePort {
+                        service: service.clone(),
+                        host_port,
+                    });
+                }
+            }
+        }
+        assert_eq!(
+            ports,
+            vec![
+                ServicePort {
+                    service: "api".into(),
+                    host_port: 18082
+                },
+                ServicePort {
+                    service: "web".into(),
+                    host_port: 18081
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn host_port_edge_cases() {
+        // Ephemeral host port (`::8080`) has no static port to route to.
+        let file: ComposeFile =
+            serde_yaml::from_str("services:\n  web:\n    ports: [\"127.0.0.1::8080\"]\n").unwrap();
+        let cfg = &file.services["web"];
+        assert_eq!(host_port_of(&cfg.ports[0]), None);
+
+        // Ranges route on the first port of the range.
+        let file: ComposeFile = serde_yaml::from_str(
+            "services:\n  web:\n    ports: [\"127.0.0.1:8000-8010:8000-8010\"]\n",
+        )
+        .unwrap();
+        let cfg = &file.services["web"];
+        assert_eq!(host_port_of(&cfg.ports[0]), Some(8000));
+
+        // Long syntax publishes by number or string.
+        let file: ComposeFile = serde_yaml::from_str(
+            "services:\n  web:\n    ports:\n      - target: 80\n        published: 18080\n        host_ip: \"127.0.0.1\"\n",
+        )
+        .unwrap();
+        let cfg = &file.services["web"];
+        assert_eq!(host_port_of(&cfg.ports[0]), Some(18080));
+    }
+
+    #[test]
+    fn real_lab_ports_extract() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../labs");
+        let hello = root.join("hello/docker-compose.yml");
+        if hello.exists() {
+            let ports = published_ports(&hello).expect("hello ports");
+            assert_eq!(
+                ports,
+                vec![ServicePort {
+                    service: "hello".into(),
+                    host_port: 18080
+                }]
+            );
+        }
+        let paynest = root.join("paynest/docker-compose.yml");
+        if paynest.exists() {
+            let ports = published_ports(&paynest).expect("paynest ports");
+            assert!(
+                ports
+                    .iter()
+                    .any(|p| p.service == "web" && p.host_port == 18081)
+            );
+            assert!(
+                ports
+                    .iter()
+                    .any(|p| p.service == "api" && p.host_port == 18082)
+            );
+            assert!(
+                !ports.iter().any(|p| p.service == "db"),
+                "db publishes no ports"
+            );
         }
     }
 }

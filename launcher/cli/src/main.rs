@@ -5,7 +5,7 @@ use clap::{Parser, Subcommand};
 use colored::Colorize;
 use launcher_core::docker::{self, LabState};
 use launcher_core::{
-    Lab, LabError, compose, find_lab, find_labs_dir, load_all, load_all_with_dirs,
+    Lab, LabError, compose, find_lab, find_labs_dir, hosts, load_all, load_all_with_dirs, proxy,
 };
 
 #[derive(Parser)]
@@ -44,6 +44,30 @@ enum Command {
         #[arg(long, default_value_t = 100)]
         tail: usize,
     },
+    /// Manage *.bountylab.local hosts entries and the Caddy proxy
+    Hosts {
+        #[command(subcommand)]
+        action: HostsAction,
+    },
+}
+
+#[derive(Subcommand)]
+enum HostsAction {
+    /// Show what would change, then edit the hosts file (asks for
+    /// administrator rights) and start the hostname proxy
+    Add {
+        /// Skip the confirmation prompt
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Remove BountyLab's hosts entries and stop the proxy (reversible)
+    Remove {
+        /// Skip the confirmation prompt
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Show hosts entries, routes, proxy state and Burp Suite setup
+    Status,
 }
 
 fn main() -> ExitCode {
@@ -77,6 +101,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Stop { lab } => stop(&labs_dir, &lab).await?,
         Command::Reset { lab } => reset(&labs_dir, &lab).await?,
         Command::Logs { lab, tail } => logs(&labs_dir, &lab, tail).await?,
+        Command::Hosts { action } => hosts_cmd(&labs_dir, action).await?,
     }
     Ok(())
 }
@@ -203,6 +228,45 @@ async fn doctor(labs_dir: &Path) -> anyhow::Result<()> {
             failures += 1;
             println!("{} docker compose: {}", cross(), err.to_string().red());
         }
+    }
+
+    // Port 80 for the *.bountylab.local proxy.
+    match std::net::TcpListener::bind(("127.0.0.1", 80)) {
+        Ok(listener) => {
+            drop(listener);
+            println!("{} port 80 on 127.0.0.1: free (proxy can start)", tick());
+        }
+        Err(err) => {
+            let proxy_up = proxy::proxy_running().await.unwrap_or(false);
+            if proxy_up {
+                println!(
+                    "{} port 80 on 127.0.0.1: used by the BountyLab proxy",
+                    tick()
+                );
+            } else {
+                failures += 1;
+                println!(
+                    "{} port 80 on 127.0.0.1: {}",
+                    cross(),
+                    format!("{err} (needed by the hostname proxy)").red()
+                );
+            }
+        }
+    }
+
+    // Hosts entries for *.bountylab.local (optional until hosts add runs).
+    match hosts::read_hosts() {
+        Ok(content) => {
+            if hosts::block_present(&content) {
+                println!("{} hosts entries: present", tick());
+            } else {
+                println!(
+                    "{} hosts entries: not added yet (optional: `bountylab hosts add`)",
+                    "[--]".dimmed()
+                );
+            }
+        }
+        Err(err) => println!("{} hosts file: {}", cross(), err.to_string().red()),
     }
 
     println!();
@@ -363,6 +427,208 @@ async fn logs(labs_dir: &Path, id: &str, tail: usize) -> anyhow::Result<()> {
         print!("{text}");
     }
     Ok(())
+}
+
+// ----------------------------------------------------------------- hosts
+
+async fn hosts_cmd(labs_dir: &Path, action: HostsAction) -> anyhow::Result<()> {
+    match action {
+        HostsAction::Add { yes } => hosts_add(labs_dir, yes).await,
+        HostsAction::Remove { yes } => hosts_remove(labs_dir, yes).await,
+        HostsAction::Status => hosts_status(labs_dir).await,
+    }
+}
+
+/// Show a plan and ask for confirmation (`--yes` skips the prompt).
+fn confirm(plan: &str, yes: bool) -> anyhow::Result<bool> {
+    if yes {
+        return Ok(true);
+    }
+    use std::io::Write as _;
+    print!("{plan}");
+    print!("Continue? [y/N] ");
+    std::io::stdout().flush()?;
+    let mut answer = String::new();
+    std::io::stdin().read_line(&mut answer)?;
+    Ok(matches!(
+        answer.trim().to_ascii_lowercase().as_str(),
+        "y" | "yes"
+    ))
+}
+
+async fn hosts_add(labs_dir: &Path, yes: bool) -> anyhow::Result<()> {
+    let (routes, warnings) = proxy::routes(labs_dir)?;
+    for warning in &warnings {
+        println!("{} {}", cross(), warning.yellow());
+    }
+    if routes.is_empty() {
+        anyhow::bail!("no routable hostnames found (check lab.yml 'hosts' entries)");
+    }
+
+    let hostnames: Vec<String> = routes.iter().map(|r| r.host.clone()).collect();
+    let block = hosts::render_block(&hostnames);
+    let path = hosts::hosts_path();
+    let current = hosts::read_hosts()?;
+    let updated = hosts::apply_block(&current, &block);
+
+    // Check Docker before changing anything: the proxy needs it.
+    docker::engine_version().await?;
+    let proxy_compose = proxy::proxy_compose(labs_dir);
+    if !proxy_compose.is_file() {
+        anyhow::bail!("missing proxy compose file: {}", proxy_compose.display());
+    }
+
+    if updated == current {
+        println!(
+            "{} hosts file already contains these entries ({})",
+            tick(),
+            path.display()
+        );
+    } else {
+        println!("{} will edit {}\n", "plan".bold(), path.display());
+        println!("{}", "entries to add/replace:".dimmed());
+        for line in block.lines() {
+            println!("  + {line}");
+        }
+        println!();
+        if !confirm("", yes)? {
+            println!("{} aborted (nothing changed)", cross());
+            return Ok(());
+        }
+        hosts::write_hosts(&updated)?;
+        println!("{} hosts entries written", tick());
+    }
+
+    // (Re)generate the Caddyfile and (re)start the proxy.
+    let caddyfile = proxy::write_caddyfile(labs_dir, &routes)?;
+    println!("{} proxy config: {}", tick(), caddyfile.display());
+
+    docker::compose_up(&proxy_compose, proxy::PROXY_PROJECT, false)?;
+
+    println!();
+    println!("{} hostnames are live:", tick());
+    for route in &routes {
+        println!(
+            "  {}  → 127.0.0.1:{} ({})",
+            format!("http://{}", route.host).underline(),
+            route.port,
+            route.service
+        );
+    }
+    println!();
+    burp_help();
+    Ok(())
+}
+
+async fn hosts_remove(labs_dir: &Path, yes: bool) -> anyhow::Result<()> {
+    let path = hosts::hosts_path();
+    let current = hosts::read_hosts()?;
+    let updated = hosts::remove_block(&current);
+    if updated == current {
+        println!("{} no BountyLab entries in {}", tick(), path.display());
+    } else {
+        println!("{} will edit {}\n", "plan".bold(), path.display());
+        println!("{}", "block to remove:".dimmed());
+        let start = current.find(hosts::BEGIN);
+        let end = current.find(hosts::END);
+        if let (Some(start), Some(end)) = (start, end) {
+            for line in current[start..end + hosts::END.len()].lines() {
+                println!("  - {line}");
+            }
+        }
+        println!();
+        if !confirm("", yes)? {
+            println!("{} aborted (nothing changed)", cross());
+            return Ok(());
+        }
+        hosts::write_hosts(&updated)?;
+        println!("{} hosts entries removed (reversible)", tick());
+    }
+
+    // Stop the proxy project (there is nothing else to route to).
+    match docker::engine_version().await {
+        Ok(_) => {
+            let proxy_compose = proxy::proxy_compose(labs_dir);
+            if proxy_compose.is_file() {
+                docker::compose_down(&proxy_compose, proxy::PROXY_PROJECT, false)?;
+                println!("{} proxy stopped", tick());
+            }
+        }
+        Err(err) => println!("{} proxy not stopped: {}", cross(), err),
+    }
+    Ok(())
+}
+
+async fn hosts_status(labs_dir: &Path) -> anyhow::Result<()> {
+    let path = hosts::hosts_path();
+    let current = hosts::read_hosts()?;
+    if hosts::block_present(&current) {
+        println!("{} hosts entries: present in {}", tick(), path.display());
+        let start = current.find(hosts::BEGIN).unwrap_or(0);
+        let end = current.find(hosts::END).unwrap_or(current.len());
+        for line in current[start..end.min(current.len())].lines() {
+            println!("  {line}");
+        }
+    } else {
+        println!(
+            "{} hosts entries: not present in {} (run `bountylab hosts add`)",
+            cross(),
+            path.display()
+        );
+    }
+
+    let (routes, warnings) = proxy::routes(labs_dir)?;
+    for warning in &warnings {
+        println!("{} {}", cross(), warning.yellow());
+    }
+    println!();
+    println!("{}", "routes".bold());
+    if routes.is_empty() {
+        println!("  (none)");
+    }
+    for route in &routes {
+        println!(
+            "  http://{}  → 127.0.0.1:{} ({})",
+            route.host, route.port, route.service
+        );
+    }
+
+    match docker::engine_version().await {
+        Ok(version) => {
+            let running = proxy::proxy_running().await.unwrap_or(false);
+            println!();
+            println!("{} docker engine {version}", tick());
+            println!(
+                "{} proxy: {}",
+                if running { tick() } else { cross() },
+                if running {
+                    "running (bountylab-proxy)".to_string()
+                } else {
+                    "not running (run `bountylab hosts add`)".to_string()
+                }
+            );
+        }
+        Err(err) => println!("\n{} docker: {}", cross(), err),
+    }
+
+    println!();
+    burp_help();
+    Ok(())
+}
+
+/// How to point Burp Suite at this lab.
+fn burp_help() {
+    println!("{}", "Burp Suite setup".bold());
+    println!(
+        "  proxy listener:  {}  (Proxy → Settings → Proxy listeners)",
+        "127.0.0.1:8080".underline()
+    );
+    println!(
+        "  target scope:    {}  (Target → Scope)",
+        ".*\\.bountylab\\.local".underline()
+    );
+    println!("  also scope:      http://127.0.0.1:180xx lab ports");
+    println!("  then browse the lab URL with Burp as your browser proxy.");
 }
 
 /// Print container status, local URLs, and the lab scope after up/reset.

@@ -65,6 +65,18 @@ pub enum LabError {
     /// A `docker compose` invocation could not be launched at all.
     #[error("could not run docker compose: {0}")]
     ComposeLaunch(std::io::Error),
+
+    /// The hosts file could not be read or written.
+    #[error("failed to access the hosts file {path}: {source}")]
+    HostsAccess {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+
+    /// Administrator approval is required to edit the hosts file and the
+    /// elevated write failed (UAC declined or the helper errored).
+    #[error("administrator approval is required to edit {path}: {detail}")]
+    ElevationFailed { path: PathBuf, detail: String },
 }
 
 impl LabError {

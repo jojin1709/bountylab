@@ -50,10 +50,10 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 | --- | --- | --- |
 | 0 | Repo setup, toolchain | ✅ done |
 | 1 | Core crate, `lab.yml` format, `bountylab list` | ✅ done |
-| 2 | Docker control (`doctor`, `start`, `stop`, `reset`, `info`) | ⏳ next |
-| 3 | First real lab: **PayNest** (fintech, 4 bugs) | ⏳ |
-| 4 | `*.bountylab.local` hostnames + Burp helper | ⏳ |
-| 5 | Hints, flag submission, progress & points | ⏳ |
+| 2 | Docker control (`doctor`, `start`, `stop`, `reset`, `info`) | ✅ code, live test after reboot |
+| 3 | First real lab: **PayNest** (fintech, 4 bugs) | ✅ built, live test after reboot |
+| 4 | `*.bountylab.local` hostnames + Burp helper | ✅ code, live test after reboot |
+| 5 | Hints, flag submission, progress & points | ⏳ next |
 | 6 | Signed lab updates + GitHub Actions / GHCR | ⏳ |
 | 7 | Desktop app (Tauri 2 + Svelte 5) | ⏳ |
 | 8 | Website (SvelteKit) | ⏳ |
@@ -86,15 +86,16 @@ alpha  Alpha Lab  web       easy        1     100
 | Command | What it does | Status |
 | --- | --- | --- |
 | `bountylab list` | Show all labs (id, category, difficulty, bugs, points) | ✅ |
-| `bountylab doctor` | Check Docker, WSL2, ports, permissions | Phase 2 |
-| `bountylab info <lab>` | Scope, rules, test accounts | Phase 2 |
-| `bountylab start <lab>` | Pull images, start containers, print scope + URLs | Phase 2 |
-| `bountylab stop <lab>` / `reset <lab>` | Stop containers / wipe data and restart fresh | Phase 2 |
+| `bountylab doctor` | Check Docker, WSL2, ports, permissions | ✅ |
+| `bountylab info <lab>` | Scope, rules, test accounts | ✅ |
+| `bountylab start <lab>` | Pull images, start containers, print scope + URLs | ✅ |
+| `bountylab stop <lab>` / `reset <lab>` | Stop containers / wipe data and restart fresh | ✅ |
+| `bountylab logs <lab>` | Recent container logs | ✅ |
 | `bountylab hint <lab>` | Reveal the next hint (one at a time) | Phase 5 |
 | `bountylab submit <lab> <flag>` | Verify a flag (SHA-256), award points | Phase 5 |
 | `bountylab solution <lab>` | Unlock the writeup after all bugs are found | Phase 5 |
 | `bountylab update` | Download new labs from the signed GitHub index | Phase 6 |
-| `bountylab hosts add\|remove` | Manage hosts entries (asks for admin, always reversible) | Phase 4 |
+| `bountylab hosts add\|remove\|status` | Manage `*.bountylab.local` entries + Caddy proxy (asks for admin, always reversible) | ✅ |
 
 Progress lives in `~/.bountylab/progress.json`. Nothing is sent anywhere.
 
