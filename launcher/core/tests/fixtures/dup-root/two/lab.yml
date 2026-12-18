@@ -1,0 +1,17 @@
+id: dupe
+name: Dupe Two
+company: DupeCorp Inc. (fictional)
+category: web
+difficulty: easy
+version: 1
+summary: Second lab that illegally reuses id dupe.
+scope:
+  in: [http://two.bountylab.local]
+hosts: [two.bountylab.local]
+bugs:
+  - id: dupe-bug
+    title: Dupe bug
+    severity: low
+    cwe: CWE-79
+    points: 100
+    flag_hash: "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"

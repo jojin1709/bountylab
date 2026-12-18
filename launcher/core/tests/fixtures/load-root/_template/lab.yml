@@ -1,0 +1,17 @@
+id: template
+name: Underscore Template
+company: TemplateCorp Inc. (fictional)
+category: web
+difficulty: easy
+version: 1
+summary: Starts with an underscore, so load_all must skip it.
+scope:
+  in: [http://template.bountylab.local]
+hosts: [template.bountylab.local]
+bugs:
+  - id: template-bug
+    title: Template bug
+    severity: low
+    cwe: CWE-79
+    points: 100
+    flag_hash: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"

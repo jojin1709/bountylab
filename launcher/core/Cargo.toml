@@ -8,3 +8,8 @@ repository.workspace = true
 
 [lints]
 workspace = true
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_yaml = "0.9.34"
+thiserror = "2.0.21"

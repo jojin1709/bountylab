@@ -1,0 +1,25 @@
+id: samplelab
+name: SampleLab
+company: SampleCorp Inc. (fictional)
+category: web
+difficulty: easy
+version: 1
+summary: A small sample lab used by the test suite.
+scope:
+  in:
+    - http://samplelab.bountylab.local
+  out:
+    - anything outside *.bountylab.local
+hosts:
+  - samplelab.bountylab.local
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+bugs:
+  - id: sample-idor
+    title: IDOR on sample endpoint
+    severity: high
+    cwe: CWE-639
+    points: 300
+    flag_hash: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+hints:
+  - { bug: sample-idor, text: "Look at how ids are generated." }

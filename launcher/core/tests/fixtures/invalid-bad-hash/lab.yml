@@ -1,0 +1,19 @@
+id: samplelab
+name: SampleLab
+company: SampleCorp Inc. (fictional)
+category: web
+difficulty: easy
+version: 1
+summary: Lab whose bug has a malformed flag hash.
+scope:
+  in:
+    - http://samplelab.bountylab.local
+hosts:
+  - samplelab.bountylab.local
+bugs:
+  - id: sample-idor
+    title: IDOR on sample endpoint
+    severity: high
+    cwe: CWE-639
+    points: 300
+    flag_hash: "not-a-sha256-digest"

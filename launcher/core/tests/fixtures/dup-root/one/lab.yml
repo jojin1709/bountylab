@@ -1,0 +1,17 @@
+id: dupe
+name: Dupe One
+company: DupeCorp Inc. (fictional)
+category: web
+difficulty: easy
+version: 1
+summary: First lab with id dupe.
+scope:
+  in: [http://one.bountylab.local]
+hosts: [one.bountylab.local]
+bugs:
+  - id: dupe-bug
+    title: Dupe bug
+    severity: low
+    cwe: CWE-79
+    points: 100
+    flag_hash: "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"

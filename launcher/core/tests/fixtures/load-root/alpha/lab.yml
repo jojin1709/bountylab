@@ -1,0 +1,17 @@
+id: alpha
+name: Alpha Lab
+company: AlphaCorp Inc. (fictional)
+category: web
+difficulty: easy
+version: 1
+summary: Fixture lab that load_all should return.
+scope:
+  in: [http://alpha.bountylab.local]
+hosts: [alpha.bountylab.local]
+bugs:
+  - id: alpha-bug
+    title: Alpha bug
+    severity: low
+    cwe: CWE-79
+    points: 100
+    flag_hash: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
