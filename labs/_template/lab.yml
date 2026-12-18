@@ -1,0 +1,34 @@
+# Copy this folder to labs/<your-lab-id>/ and edit everything below.
+# Full contract: docs/lab-format.md
+id: my-lab
+name: MyLab
+company: MyLab Inc. (fictional)
+category: web
+difficulty: easy
+version: 1
+summary: One-line description of the lab shown in the library.
+
+scope:
+  in:
+    - http://mylab.bountylab.local
+  out:
+    - anything outside *.bountylab.local
+
+hosts:
+  - mylab.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+
+bugs:
+  - id: example-bug
+    title: Example vulnerability (replace me)
+    severity: low
+    cwe: CWE-79
+    points: 100
+    # NEVER store a plain flag here — only the 64-char sha256 digest of the flag
+    # (see docs/lab-format.md for hashing commands). Replace this placeholder.
+    flag_hash: "0000000000000000000000000000000000000000000000000000000000000000"
+
+hints:
+  - { bug: example-bug, text: "Replace this with a hint that teaches, not one that spoils." }

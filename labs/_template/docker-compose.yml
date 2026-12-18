@@ -1,0 +1,13 @@
+# Template compose file for a BountyLab lab.
+# SAFETY: ports MUST bind to 127.0.0.1 only — never 0.0.0.0.
+# The launcher refuses to start labs that publish ports on 0.0.0.0.
+services:
+  web:
+    build: ./src
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
