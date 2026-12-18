@@ -1,9 +1,18 @@
 //! BountyLab desktop app entry point.
 
+use tauri::Manager;
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        // Never linger in the background: closing the window exits the
+        // whole app (and with it the WebView2 processes).
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { .. } = event {
+                window.app_handle().exit(0);
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             commands::default_labs_dir,
             commands::list_labs,

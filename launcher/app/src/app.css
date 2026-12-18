@@ -159,6 +159,15 @@ a:hover {
   outline-offset: 2px;
 }
 
+/* App chrome is not selectable text; panels and code still are. */
+.btn,
+.chip,
+.tab,
+.sidebar,
+.state-pill {
+  user-select: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;

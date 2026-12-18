@@ -4,12 +4,14 @@
   import { page } from '$app/state';
   import { BarChart3, Info, Library, Settings, ShieldCheck } from 'lucide-svelte';
   import ToastHost from '$lib/components/ToastHost.svelte';
+  import { installDesktopBehavior } from '$lib/desktop';
   import { initSettings, settings } from '$lib/state.svelte';
 
   let { children } = $props();
 
   onMount(() => {
     initSettings();
+    return installDesktopBehavior();
   });
 
   const nav = [
