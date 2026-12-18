@@ -5,7 +5,8 @@ use clap::{Parser, Subcommand};
 use colored::Colorize;
 use launcher_core::docker::{self, LabState};
 use launcher_core::{
-    Lab, LabError, compose, find_lab, find_labs_dir, hosts, load_all, load_all_with_dirs, proxy,
+    Lab, LabError, compose, find_lab, find_labs_dir, hosts, load_all, load_all_with_dirs, progress,
+    proxy,
 };
 
 #[derive(Parser)]
@@ -48,6 +49,20 @@ enum Command {
     Hosts {
         #[command(subcommand)]
         action: HostsAction,
+    },
+    /// Reveal the next hint for a lab (one at a time)
+    Hint { lab: String },
+    /// Submit a flag for a lab; a correct flag awards its points
+    Submit { lab: String, flag: String },
+    /// Show the lab writeup (locked until every bug is found)
+    Solution {
+        lab: String,
+        /// Reveal the solution even though not all bugs were found
+        #[arg(long)]
+        give_up: bool,
+        /// Skip the confirmation prompt
+        #[arg(long)]
+        yes: bool,
     },
 }
 
@@ -102,6 +117,9 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Reset { lab } => reset(&labs_dir, &lab).await?,
         Command::Logs { lab, tail } => logs(&labs_dir, &lab, tail).await?,
         Command::Hosts { action } => hosts_cmd(&labs_dir, action).await?,
+        Command::Hint { lab } => hint(&labs_dir, &lab)?,
+        Command::Submit { lab, flag } => submit(&labs_dir, &lab, &flag)?,
+        Command::Solution { lab, give_up, yes } => solution(&labs_dir, &lab, give_up, yes)?,
     }
     Ok(())
 }
@@ -132,17 +150,22 @@ fn list(labs_dir: &Path) -> anyhow::Result<()> {
         println!("No labs found in {}", labs_dir.display());
         return Ok(());
     }
+    let progress = load_progress();
 
     let header = ["ID", "NAME", "CATEGORY", "DIFFICULTY", "BUGS", "POINTS"];
     let rows: Vec<[String; 6]> = labs
         .iter()
         .map(|l| {
+            let done = progress
+                .as_ref()
+                .map(|p| p.lab(&l.id).found.len())
+                .unwrap_or(0);
             [
                 l.id.clone(),
                 l.name.clone(),
                 l.category.clone(),
                 l.difficulty.as_str().to_string(),
-                l.bugs.len().to_string(),
+                format!("{done}/{}", l.bugs.len()),
                 l.total_points().to_string(),
             ]
         })
@@ -174,11 +197,30 @@ fn list(labs_dir: &Path) -> anyhow::Result<()> {
         );
     }
     println!(
-        "\n{} lab(s), {} total points",
+        "\n{} lab(s), {} total points, {} earned",
         labs.len(),
-        labs.iter().map(|l| l.total_points()).sum::<u32>()
+        labs.iter().map(|l| l.total_points()).sum::<u32>(),
+        progress.as_ref().map(|p| p.total_points()).unwrap_or(0)
     );
     Ok(())
+}
+
+/// Load progress, or `None` (with a warning) when it is unreadable.
+fn load_progress() -> Option<progress::Progress> {
+    let path = match progress::Progress::default_path() {
+        Ok(path) => path,
+        Err(err) => {
+            eprintln!("warning: {err}");
+            return None;
+        }
+    };
+    match progress::Progress::load_from(&path) {
+        Ok(progress) => Some(progress),
+        Err(err) => {
+            eprintln!("warning: {err}");
+            None
+        }
+    }
 }
 
 async fn doctor(labs_dir: &Path) -> anyhow::Result<()> {
@@ -327,19 +369,34 @@ fn info(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
     }
 
     println!("{}", "Bugs".bold());
+    let progress = load_progress();
+    let found = progress
+        .as_ref()
+        .map(|p| p.lab(&lab.id).found)
+        .unwrap_or_default();
     for bug in &lab.bugs {
         println!(
-            "  {} {} {} ({}, {} pts)",
+            "  {} {} {} ({}, {} pts){}",
             severity_marker(bug.severity),
             bug.id,
             bug.title,
             bug.cwe,
-            bug.points
+            bug.points,
+            if found.contains_key(&bug.id) {
+                format!(" {}", "✓ found".green())
+            } else {
+                String::new()
+            }
         );
     }
     println!(
         "  {}",
-        format!("total: {} points", lab.total_points()).dimmed()
+        format!(
+            "total: {} points ({} earned)",
+            lab.total_points(),
+            found.values().map(|b| b.points).sum::<u32>()
+        )
+        .dimmed()
     );
 
     if !lab.hints.is_empty() {
@@ -669,7 +726,7 @@ async fn report_running(lab: &Lab, project: &str) -> anyhow::Result<()> {
     if lab.hosts.iter().any(|h| h.ends_with(".bountylab.local")) {
         println!(
             "{}",
-            "  note: hostname URLs resolve after `bountylab hosts add` (Phase 4)".dimmed()
+            "  note: hostname URLs resolve after `bountylab hosts add`".dimmed()
         );
     }
 
@@ -680,5 +737,128 @@ async fn report_running(lab: &Lab, project: &str) -> anyhow::Result<()> {
         "\n{}",
         "Stop with `bountylab stop`, wipe with `bountylab reset`.".dimmed()
     );
+    Ok(())
+}
+
+// ------------------------------------------------- hints / flags / writeup
+
+fn progress_path() -> anyhow::Result<PathBuf> {
+    Ok(progress::Progress::default_path()?)
+}
+
+fn hint(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
+    let (lab, _lab_dir) = load_lab(labs_dir, id)?;
+    let path = progress_path()?;
+    let mut store = progress::Progress::load_from(&path)?;
+
+    match store.reveal_hint(&lab) {
+        Some((index, total)) => {
+            let hint = &lab.hints[index];
+            store.save_to(&path)?;
+            println!(
+                "{} hint {} of {} for '{}' (bug: {})",
+                tick(),
+                index + 1,
+                total,
+                lab.name,
+                hint.bug
+            );
+            println!("  {}", hint.text);
+            if index + 1 < total {
+                println!(
+                    "{}",
+                    "  run `bountylab hint` again for the next one".dimmed()
+                );
+            }
+        }
+        None => println!(
+            "{} no more hints for '{}' ({} of {} revealed)",
+            tick(),
+            lab.name,
+            store.lab(&lab.id).hints_revealed,
+            lab.hints.len()
+        ),
+    }
+    Ok(())
+}
+
+fn submit(labs_dir: &Path, id: &str, flag: &str) -> anyhow::Result<()> {
+    let (lab, _lab_dir) = load_lab(labs_dir, id)?;
+    let path = progress_path()?;
+    let mut store = progress::Progress::load_from(&path)?;
+
+    let Some(bug) = progress::match_flag(&lab, flag) else {
+        anyhow::bail!(
+            "wrong flag for '{}' (no bug matches it) — check for typos, flags are case-sensitive",
+            lab.name
+        );
+    };
+    if !store.mark_found(&lab.id, &bug.id, bug.points) {
+        println!("{} bug '{}' was already found", tick(), bug.id);
+        return Ok(());
+    }
+    store.save_to(&path)?;
+
+    println!(
+        "{} correct flag! {} '{}' (+{} points)",
+        tick(),
+        severity_marker(bug.severity),
+        bug.id,
+        bug.points
+    );
+    let lab_progress = store.lab(&lab.id);
+    println!(
+        "  '{}': {}/{} bugs found, {} points",
+        lab.name,
+        lab_progress.found.len(),
+        lab.bugs.len(),
+        lab_progress.points()
+    );
+    if store.lab_complete(&lab) {
+        println!(
+            "{} lab complete! run `bountylab solution {}` for the writeup",
+            tick(),
+            lab.id
+        );
+    }
+    Ok(())
+}
+
+fn solution(labs_dir: &Path, id: &str, give_up: bool, yes: bool) -> anyhow::Result<()> {
+    let (lab, lab_dir) = load_lab(labs_dir, id)?;
+    let path = progress_path()?;
+    let mut store = progress::Progress::load_from(&path)?;
+
+    let file = lab_dir.join("solution.md");
+    if !file.is_file() {
+        anyhow::bail!("no solution.md for lab '{}'", lab.id);
+    }
+
+    if !store.lab_complete(&lab) {
+        if !give_up {
+            let p = store.lab(&lab.id);
+            anyhow::bail!(
+                "'{}' is not finished ({}/{} bugs found) — pass --give-up to reveal the solution anyway",
+                lab.name,
+                p.found.len(),
+                lab.bugs.len()
+            );
+        }
+        let plan = format!(
+            "This spoils '{}' before you finish it ({}/{} bugs found).\n",
+            lab.name,
+            store.lab(&lab.id).found.len(),
+            lab.bugs.len()
+        );
+        if !confirm(&plan, yes)? {
+            println!("{} aborted (solution stays locked)", cross());
+            return Ok(());
+        }
+    }
+
+    store.unlock_solution(&lab.id);
+    store.save_to(&path)?;
+    let text = std::fs::read_to_string(&file)?;
+    println!("{text}");
     Ok(())
 }

@@ -77,6 +77,21 @@ pub enum LabError {
     /// elevated write failed (UAC declined or the helper errored).
     #[error("administrator approval is required to edit {path}: {detail}")]
     ElevationFailed { path: PathBuf, detail: String },
+
+    /// The progress file exists but is not valid JSON of the expected shape.
+    #[error("failed to parse progress file {path}: {source}")]
+    ProgressParse {
+        path: PathBuf,
+        source: serde_json::Error,
+    },
+
+    /// The progress file could not be written.
+    #[error("failed to save progress to {path}: {detail}")]
+    ProgressSave { path: PathBuf, detail: String },
+
+    /// Neither `USERPROFILE` nor `HOME` is set.
+    #[error("could not find the home directory (USERPROFILE/HOME are both unset)")]
+    HomeNotFound,
 }
 
 impl LabError {

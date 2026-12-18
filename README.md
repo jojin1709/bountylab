@@ -53,8 +53,8 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 | 2 | Docker control (`doctor`, `start`, `stop`, `reset`, `info`) | ✅ code, live test after reboot |
 | 3 | First real lab: **PayNest** (fintech, 4 bugs) | ✅ built, live test after reboot |
 | 4 | `*.bountylab.local` hostnames + Burp helper | ✅ code, live test after reboot |
-| 5 | Hints, flag submission, progress & points | ⏳ next |
-| 6 | Signed lab updates + GitHub Actions / GHCR | ⏳ |
+| 5 | Hints, flag submission, progress & points | ✅ done |
+| 6 | Signed lab updates + GitHub Actions / GHCR | ⏳ next |
 | 7 | Desktop app (Tauri 2 + Svelte 5) | ⏳ |
 | 8 | Website (SvelteKit) | ⏳ |
 | 9 | Installer, security review, release | ⏳ |
@@ -91,9 +91,9 @@ alpha  Alpha Lab  web       easy        1     100
 | `bountylab start <lab>` | Pull images, start containers, print scope + URLs | ✅ |
 | `bountylab stop <lab>` / `reset <lab>` | Stop containers / wipe data and restart fresh | ✅ |
 | `bountylab logs <lab>` | Recent container logs | ✅ |
-| `bountylab hint <lab>` | Reveal the next hint (one at a time) | Phase 5 |
-| `bountylab submit <lab> <flag>` | Verify a flag (SHA-256), award points | Phase 5 |
-| `bountylab solution <lab>` | Unlock the writeup after all bugs are found | Phase 5 |
+| `bountylab hint <lab>` | Reveal the next hint (one at a time) | ✅ |
+| `bountylab submit <lab> <flag>` | Verify a flag (SHA-256), award points | ✅ |
+| `bountylab solution <lab>` | Unlock the writeup after all bugs are found | ✅ |
 | `bountylab update` | Download new labs from the signed GitHub index | Phase 6 |
 | `bountylab hosts add\|remove\|status` | Manage `*.bountylab.local` entries + Caddy proxy (asks for admin, always reversible) | ✅ |
 
