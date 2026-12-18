@@ -48,6 +48,29 @@ See [docs/writing-a-lab.md](docs/writing-a-lab.md). In short: copy
 solution, then verify with `bountylab list`, `bountylab start <lab>` and
 `bountylab doctor`.
 
+### Community labs
+
+Labs contributed from outside the maintainer team must declare where they
+come from in `lab.yml`:
+
+```yaml
+source: community
+author: your-github-handle
+```
+
+The app and CLI show a `Community (@handle)` badge and a trust warning
+before such a lab starts. Every community lab PR must follow
+[.github/PULL_REQUEST_TEMPLATE/new_lab.md](.github/PULL_REQUEST_TEMPLATE/new_lab.md),
+which certifies:
+
+- no malware, crypto-miners, host-escape payloads or host filesystem mounts
+- no external network callbacks (the compose sandbox enforces this)
+- the lab is licensed under MIT
+- the compose file passes the sandbox policy (`bountylab doctor`)
+
+All labs are provided **as-is** with no warranty: see
+[DISCLAIMER.md](DISCLAIMER.md).
+
 ## Commit style
 
 Small commits with clear messages: `feat:`, `fix:`, `docs:`, `chore:`.

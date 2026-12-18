@@ -72,9 +72,79 @@ fn authorized(
     token: Option<&str>,
 ) -> reqwest::RequestBuilder {
     match token {
-        Some(token) if url.starts_with("https://github.com/") => request.bearer_auth(token),
+        Some(token)
+            if url.starts_with("https://github.com/")
+                || url.starts_with("https://api.github.com/") =>
+        {
+            request.bearer_auth(token)
+        }
         _ => request,
     }
+}
+
+/// Where the latest launcher release is announced (GitHub REST API).
+pub const RELEASES_API: &str = "https://api.github.com/repos/jojin1709/bountylab/releases/latest";
+
+/// The latest published launcher release.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LatestRelease {
+    /// Tag name, e.g. `v0.1.2`.
+    pub tag: String,
+    /// Release page URL.
+    pub url: String,
+    /// ISO-8601 publish timestamp.
+    pub published_at: String,
+}
+
+/// Ask GitHub for the latest launcher release (used by the app's update
+/// check). Set `BOUNTYLAB_UPDATE_TOKEN` when API rate limits bite.
+pub async fn check_latest_release() -> Result<LatestRelease, LabError> {
+    let client = reqwest::Client::builder()
+        .user_agent(concat!("bountylab/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|e| LabError::UpdateFetch {
+            detail: format!("could not create HTTP client: {e}"),
+        })?;
+    let token = std::env::var("BOUNTYLAB_UPDATE_TOKEN")
+        .ok()
+        .filter(|t| !t.trim().is_empty());
+    let token = token.as_deref().map(str::trim);
+    let text = get_text(&client, RELEASES_API, token).await?;
+    let value: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| LabError::UpdateFetch {
+            detail: format!("unreadable release response: {e}"),
+        })?;
+    let field = |name: &str| {
+        value
+            .get(name)
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string()
+    };
+    Ok(LatestRelease {
+        tag: field("tag_name"),
+        url: field("html_url"),
+        published_at: field("published_at"),
+    })
+}
+
+/// True when `latest` (e.g. `v0.2.0`) is newer than `current` (`0.1.2`).
+pub fn is_newer(latest: &str, current: &str) -> bool {
+    version_tuple(latest) > version_tuple(current)
+}
+
+/// `v0.1.2-beta.1` → (0, 1, 2): the prerelease part is ignored.
+fn version_tuple(text: &str) -> (u64, u64, u64) {
+    let text = text.trim().trim_start_matches(['v', 'V']);
+    let text = text.split(['-', '+']).next().unwrap_or(text);
+    let mut parts = text
+        .split('.')
+        .map(|part| part.trim().parse::<u64>().unwrap_or(0));
+    (
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+        parts.next().unwrap_or(0),
+    )
 }
 
 /// The version of an installed lab, if it exists and parses.
@@ -257,6 +327,18 @@ mod tests {
             sha256_hex_bytes(b"abc"),
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
+    }
+
+    #[test]
+    fn compares_versions() {
+        assert!(is_newer("v0.2.0", "0.1.2"));
+        assert!(is_newer("0.1.3", "0.1.2"));
+        assert!(is_newer("v1.0.0", "0.9.9"));
+        assert!(!is_newer("v0.1.2", "0.1.2"));
+        assert!(!is_newer("v0.1.1", "0.1.2"));
+        // Prerelease suffixes are ignored for the comparison.
+        assert!(is_newer("v0.2.0-beta.1", "0.1.2"));
+        assert!(!is_newer("garbage", "0.1.2"));
     }
 
     #[test]

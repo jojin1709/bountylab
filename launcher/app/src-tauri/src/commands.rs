@@ -58,6 +58,8 @@ pub struct LabSummary {
     pub hints: usize,
     pub hints_revealed: usize,
     pub solution_unlocked: bool,
+    pub source: String,
+    pub author: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -95,6 +97,8 @@ pub struct LabDetail {
     pub accounts: Vec<AccountView>,
     pub bugs_detail: Vec<BugView>,
     pub hints_detail: Vec<HintSlot>,
+    /// Trust warning for community labs (None for official labs).
+    pub trust_warning: Option<String>,
 }
 
 #[derive(Serialize, Default)]
@@ -149,6 +153,20 @@ pub struct UpdateView {
 }
 
 #[derive(Serialize)]
+pub struct AppUpdate {
+    /// Version of this installed app (`CARGO_PKG_VERSION`).
+    pub current: String,
+    /// Latest published version, without the leading `v`.
+    pub latest: String,
+    /// Release page URL.
+    pub url: String,
+    /// ISO-8601 publish timestamp.
+    pub published_at: String,
+    /// True when the latest release is not newer than this build.
+    pub up_to_date: bool,
+}
+
+#[derive(Serialize)]
 pub struct SystemStatus {
     pub wsl_available: bool,
     pub wsl_detail: String,
@@ -174,6 +192,8 @@ fn summary_of(lab: &Lab, store: &progress::Progress) -> LabSummary {
         hints: lab.hints.len(),
         hints_revealed: p.hints_revealed,
         solution_unlocked: p.solution_unlocked,
+        source: lab.source.as_str().to_string(),
+        author: lab.author.clone(),
     }
 }
 
@@ -273,6 +293,7 @@ pub async fn lab_detail(labs_dir: String, id: String) -> Result<LabDetail, Strin
                 text: (index < p.hints_revealed).then(|| hint.text.clone()),
             })
             .collect(),
+        trust_warning: lab.trust_warning(),
     })
 }
 
@@ -568,6 +589,25 @@ pub async fn update_labs(app: AppHandle, labs_dir: String) -> Result<UpdateView,
     Ok(UpdateView {
         updated: report.updated,
         unchanged: report.unchanged,
+    })
+}
+
+/// Check GitHub for a newer launcher release.
+#[tauri::command]
+pub async fn check_app_update() -> Result<AppUpdate, String> {
+    let current = env!("CARGO_PKG_VERSION").to_string();
+    let release = update::check_latest_release().await.map_err(err)?;
+    let latest = release
+        .tag
+        .trim()
+        .trim_start_matches(['v', 'V'])
+        .to_string();
+    Ok(AppUpdate {
+        up_to_date: !update::is_newer(&release.tag, &current),
+        current,
+        latest,
+        url: release.url,
+        published_at: release.published_at,
     })
 }
 

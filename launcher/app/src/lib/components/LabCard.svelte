@@ -23,6 +23,13 @@
     <DifficultyBadge difficulty={lab.difficulty} />
     <span class="chip">{lab.category}</span>
     <span class="chip">{lab.bugs} bugs · {lab.points} pts</span>
+    {#if lab.source === 'community'}
+      <span class="chip community" title="Community-contributed lab">
+        community{lab.author ? ` · @${lab.author}` : ''}
+      </span>
+    {:else}
+      <span class="chip official">official</span>
+    {/if}
   </div>
 </a>
 
@@ -77,5 +84,13 @@
     flex-wrap: wrap;
     gap: 6px;
     align-items: center;
+  }
+  .official {
+    color: var(--easy);
+    border-color: color-mix(in srgb, var(--easy) 40%, transparent);
+  }
+  .community {
+    color: var(--medium);
+    border-color: color-mix(in srgb, var(--medium) 45%, transparent);
   }
 </style>

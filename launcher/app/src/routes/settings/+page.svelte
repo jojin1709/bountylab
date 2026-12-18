@@ -1,9 +1,11 @@
 <script lang="ts">
   import { listen } from '@tauri-apps/api/event';
+  import { openUrl } from '@tauri-apps/plugin-opener';
   import {
     Check,
     Copy,
     Download,
+    ExternalLink,
     Globe,
     Moon,
     RefreshCw,
@@ -11,7 +13,7 @@
     SunMoon,
     X
   } from 'lucide-svelte';
-  import { api, type EngineStatus, type HostsStatus } from '$lib/api';
+  import { api, type AppUpdate, type EngineStatus, type HostsStatus } from '$lib/api';
   import {
     copy,
     errorText,
@@ -28,6 +30,8 @@
   let hostsArmed = $state<'add' | 'remove' | null>(null);
   let updating = $state(false);
   let updateStage = $state('');
+  let appUpdate = $state<AppUpdate | null>(null);
+  let checkingUpdate = $state(false);
 
   const themes: { value: Theme; label: string; icon: typeof Sun }[] = [
     { value: 'auto', label: 'System', icon: SunMoon },
@@ -100,6 +104,17 @@
     } finally {
       updating = false;
       updateStage = '';
+    }
+  }
+
+  async function checkAppUpdate() {
+    checkingUpdate = true;
+    try {
+      appUpdate = await api.checkAppUpdate();
+    } catch (error) {
+      toast('error', errorText(error));
+    } finally {
+      checkingUpdate = false;
     }
   }
 </script>
@@ -223,6 +238,31 @@
       {updating ? 'Updating…' : 'Check for lab updates'}
     </button>
     {#if updateStage}<span class="muted small">{updateStage}</span>{/if}
+  </div>
+</section>
+
+<section class="card section">
+  <h2><Download size={15} /> App updates</h2>
+  <p class="muted small">
+    Checks GitHub for a newer BountyLab release. You are on v{appUpdate?.current ?? '…'}.
+  </p>
+  <div class="row-buttons">
+    <button class="btn btn-primary" onclick={checkAppUpdate} disabled={checkingUpdate}>
+      {checkingUpdate ? 'Checking…' : 'Check for app updates'}
+    </button>
+    {#if appUpdate}
+      {#if appUpdate.up_to_date}
+        <span class="muted small">✓ you are on the latest version (v{appUpdate.latest})</span>
+      {:else}
+        <span class="small">v{appUpdate.latest} is available</span>
+        <button
+          class="btn"
+          onclick={() => openUrl(appUpdate!.url).catch((e: unknown) => toast('error', errorText(e)))}
+        >
+          <ExternalLink size={13} /> Open release page
+        </button>
+      {/if}
+    {/if}
   </div>
 </section>
 

@@ -17,6 +17,10 @@ scope:
 hosts:
   - mylab.bountylab.local
 
+# Only for contributed labs (defaults to official):
+# source: community
+# author: your-github-handle
+
 accounts:
   - { email: alice@test.local, password: "Alice#2026", role: user }
 

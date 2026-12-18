@@ -164,7 +164,7 @@ flowchart LR
 
 BountyLab's launcher is **MIT** — see [LICENSE](LICENSE). Lab content is for **educational use only**.
 
-- [LICENSE](LICENSE) · [AGENTS.md](AGENTS.md) (roadmap & rules) · [docs/lab-format.md](docs/lab-format.md) · [Security policy](https://github.com/jojin1709/bountylab/security/policy)
+- [LICENSE](LICENSE) · [DISCLAIMER.md](DISCLAIMER.md) (no warranty, no liability) · [AGENTS.md](AGENTS.md) (roadmap & rules) · [docs/lab-format.md](docs/lab-format.md) · [Security policy](https://github.com/jojin1709/bountylab/security/policy)
 
 <p align="center">
   <sub>Developed by <strong>JOJIN JOHN</strong> · <a href="mailto:jojinn1709@gmail.com">jojinn1709@gmail.com</a> · All companies and programs in labs are fictional. Not affiliated with any bug bounty platform.</sub>

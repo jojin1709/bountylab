@@ -213,7 +213,13 @@
         <DifficultyBadge difficulty={detail.difficulty} />
         <span class="chip">{detail.category}</span>
         <span class="chip">{detail.bugs} bugs · {detail.points} pts</span>
-        <span class="chip">v1</span>
+        {#if detail.source === 'community'}
+          <span class="chip community">
+            Community{detail.author ? ` (@${detail.author})` : ''}
+          </span>
+        {:else}
+          <span class="chip official">Official</span>
+        {/if}
       </div>
     </div>
     <div class="head-right">
@@ -242,6 +248,12 @@
     <div class="progress-note">
       <span class="spinner"></span>
       {progressMsg}
+    </div>
+  {/if}
+
+  {#if detail.trust_warning}
+    <div class="trust-warning" role="alert">
+      {detail.trust_warning}
     </div>
   {/if}
 
@@ -505,6 +517,23 @@
     font-size: 13px;
     color: var(--text-2);
     margin-bottom: 12px;
+  }
+  .trust-warning {
+    font-size: 13px;
+    padding: 10px 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--medium) 45%, transparent);
+    background: color-mix(in srgb, var(--medium) 10%, transparent);
+    color: var(--medium);
+    margin-bottom: 12px;
+  }
+  .official {
+    color: var(--easy);
+    border-color: color-mix(in srgb, var(--easy) 40%, transparent);
+  }
+  .community {
+    color: var(--medium);
+    border-color: color-mix(in srgb, var(--medium) 45%, transparent);
   }
   .spinner {
     width: 12px;

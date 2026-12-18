@@ -13,5 +13,5 @@ pub mod system;
 pub mod update;
 
 pub use error::LabError;
-pub use lab::{Account, Bug, Difficulty, Hint, Lab, Scope, Severity};
+pub use lab::{Account, Bug, Difficulty, Hint, Lab, LabSource, Scope, Severity};
 pub use loader::{find_lab, find_labs_dir, load_all, load_all_with_dirs, load_one};

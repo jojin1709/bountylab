@@ -64,6 +64,7 @@
         <a href="{base}/labs">Labs</a>
         <a href="{base}/docs">Docs</a>
         <a href="{base}/download">Download</a>
+        <a href="https://github.com/jojin1709/bountylab/blob/main/DISCLAIMER.md">Disclaimer</a>
         <a href="https://github.com/jojin1709/bountylab">GitHub</a>
       </nav>
     </div>

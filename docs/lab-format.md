@@ -80,6 +80,8 @@ hints:                         # optional
 | `accounts` | no | each needs `email`, `password`, `role`; emails unique |
 | `bugs` | yes | ≥ 1 |
 | `hints` | no | each needs `bug` (existing bug id) and non-empty `text` |
+| `source` | no | `official` (default) or `community` |
+| `author` | community only | required when `source: community`: a handle (letters, digits, `-`, `_`, max 39) |
 
 Unknown top-level fields are **rejected** (catches typos like `diffficulty`).
 

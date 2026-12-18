@@ -34,6 +34,7 @@ pub fn run() {
             commands::system_status,
             commands::write_wslconfig,
             commands::install_docker,
+            commands::check_app_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the BountyLab app");

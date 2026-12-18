@@ -1,5 +1,6 @@
 # SAFETY: ports MUST bind to 127.0.0.1 only — never 0.0.0.0.
-# `bountylab start` refuses any compose file that publishes elsewhere.
+# `bountylab start` refuses any compose file that publishes elsewhere,
+# or that skips the sandbox settings below.
 services:
   web:
     build: ./src/web
@@ -8,6 +9,11 @@ services:
     depends_on:
       api:
         condition: service_started
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 128
+    mem_limit: 128m
+    cpus: 0.5
 
   api:
     build: ./src/api
@@ -23,6 +29,11 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1.0
 
   db:
     image: postgres:16-alpine
@@ -38,6 +49,16 @@ services:
       interval: 5s
       timeout: 3s
       retries: 12
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
 
 volumes:
   paynest-db:
+
+# No outbound internet from the lab.
+networks:
+  default:
+    internal: true

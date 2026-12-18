@@ -34,6 +34,28 @@ impl Difficulty {
     }
 }
 
+/// Who a lab comes from: this project (`official`) or a contributor
+/// (`community`). Community labs are shown with a trust warning.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LabSource {
+    /// Maintained in this repository by the BountyLab team.
+    #[default]
+    Official,
+    /// Contributed by the community (requires `author`).
+    Community,
+}
+
+impl LabSource {
+    /// Lowercase display form (`official`, `community`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LabSource::Official => "official",
+            LabSource::Community => "community",
+        }
+    }
+}
+
 /// In-scope and out-of-scope targets shown to the player.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]
@@ -106,9 +128,41 @@ pub struct Lab {
     /// Optional hints, each referencing a bug id.
     #[serde(default)]
     pub hints: Vec<Hint>,
+    /// Where the lab comes from (`official` by default).
+    #[serde(default)]
+    pub source: LabSource,
+    /// Author handle for community labs (e.g. a GitHub username).
+    #[serde(default)]
+    pub author: Option<String>,
 }
 
 impl Lab {
+    /// `Official` or `Community (@author)` for display.
+    pub fn source_label(&self) -> String {
+        match self.source {
+            LabSource::Official => "Official".to_string(),
+            LabSource::Community => match &self.author {
+                Some(author) => format!("Community (@{author})"),
+                None => "Community".to_string(),
+            },
+        }
+    }
+
+    /// True for community-contributed labs.
+    pub fn is_community(&self) -> bool {
+        self.source == LabSource::Community
+    }
+
+    /// The trust warning shown before starting a community lab.
+    pub fn trust_warning(&self) -> Option<String> {
+        self.is_community().then(|| {
+            format!(
+                "⚠️ Community-contributed lab by @{}. Provided 'as-is' without warranty. Always inspect lab files if unsure.",
+                self.author.as_deref().unwrap_or("unknown")
+            )
+        })
+    }
+
     /// Returns every validation problem. An empty vec means the lab is valid.
     pub fn validate(&self) -> Vec<String> {
         let mut problems = Vec::new();
@@ -131,6 +185,25 @@ impl Lab {
         }
         if self.version == 0 {
             problems.push("version: must be 1 or higher".to_string());
+        }
+
+        if self.source == LabSource::Community {
+            match self.author.as_deref().map(str::trim) {
+                Some(author) if !author.is_empty() => {
+                    let valid = author.len() <= 39
+                        && author
+                            .bytes()
+                            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+                    if !valid {
+                        problems.push(format!(
+                            "author: '{author}' is not a valid handle (letters, digits, '-', '_', max 39)"
+                        ));
+                    }
+                }
+                _ => problems.push(
+                    "author: required for community labs (e.g. your GitHub username)".to_string(),
+                ),
+            }
         }
 
         let in_scope: Vec<&String> = self
@@ -284,6 +357,57 @@ mod tests {
     }
 
     #[test]
+    fn source_defaults_to_official() {
+        let lab = valid_lab();
+        assert_eq!(lab.source, LabSource::Official);
+        assert_eq!(lab.source_label(), "Official");
+        assert!(lab.trust_warning().is_none());
+        assert!(!lab.is_community());
+    }
+
+    #[test]
+    fn community_labs_need_a_valid_author() {
+        let mut lab = valid_lab();
+        lab.source = LabSource::Community;
+        // Missing author.
+        assert!(
+            lab.validate()
+                .iter()
+                .any(|p| p.starts_with("author: required")),
+            "{:?}",
+            lab.validate()
+        );
+        // Invalid handle.
+        for bad in ["", "   ", "has space", "semi;colon", &"x".repeat(40)] {
+            lab.author = Some(bad.to_string());
+            assert!(
+                lab.validate().iter().any(|p| p.contains("author:")),
+                "author {bad:?} must be rejected"
+            );
+        }
+        // Valid handles.
+        for good in ["jojin1709", "some-user", "a_b"] {
+            lab.author = Some(good.to_string());
+            assert_eq!(lab.validate(), Vec::<String>::new(), "author {good:?}");
+            assert_eq!(lab.source_label(), format!("Community (@{good})"));
+            assert!(lab.trust_warning().unwrap().contains(&format!("@{good}")));
+        }
+    }
+
+    #[test]
+    fn parses_source_and_author_from_yaml() {
+        let yaml = "id: t\nname: T\ncompany: T Inc. (fictional)\ncategory: web\ndifficulty: easy\n\
+             version: 1\nsummary: s\nscope: { in: [\"http://127.0.0.1:80\"] }\n\
+             hosts: [t.bountylab.local]\nsource: community\nauthor: someone\n\
+             bugs:\n  - id: b\n    title: t\n    severity: low\n    cwe: CWE-200\n    points: 1\n    flag_hash: \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n";
+        let lab: Lab = serde_yaml::from_str(yaml).expect("parses");
+        assert_eq!(lab.source, LabSource::Community);
+        assert_eq!(lab.author.as_deref(), Some("someone"));
+        // Unknown source values are refused.
+        assert!(serde_yaml::from_str::<Lab>(&yaml.replace("community", "evil")).is_err());
+    }
+
+    #[test]
     fn total_points_sums_bugs() {
         let mut lab = valid_lab();
         lab.bugs[0].points = 100;
@@ -323,6 +447,8 @@ mod tests {
                 flag_hash: "c".repeat(64),
             }],
             hints: vec![],
+            source: LabSource::Official,
+            author: None,
         }
     }
 }

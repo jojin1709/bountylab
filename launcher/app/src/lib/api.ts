@@ -17,6 +17,8 @@ export interface LabSummary {
   hints: number;
   hints_revealed: number;
   solution_unlocked: boolean;
+  source: 'official' | 'community';
+  author: string | null;
 }
 
 export interface BugView {
@@ -48,6 +50,15 @@ export interface LabDetail extends LabSummary {
   accounts: AccountView[];
   bugs_detail: BugView[];
   hints_detail: HintSlot[];
+  trust_warning: string | null;
+}
+
+export interface AppUpdate {
+  current: string;
+  latest: string;
+  url: string;
+  published_at: string;
+  up_to_date: boolean;
 }
 
 export interface EngineStatus {
@@ -127,5 +138,6 @@ export const api = {
   updateLabs: (labsDir: string) => invoke<UpdateView>('update_labs', { labsDir }),
   systemStatus: () => invoke<SystemStatus>('system_status'),
   writeWslconfig: () => invoke<string>('write_wslconfig'),
-  installDocker: () => invoke<string>('install_docker')
+  installDocker: () => invoke<string>('install_docker'),
+  checkAppUpdate: () => invoke<AppUpdate>('check_app_update')
 };

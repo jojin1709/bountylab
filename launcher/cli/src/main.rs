@@ -396,11 +396,12 @@ fn info(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
     println!("{}  ({})", lab.name.bold(), lab.id.dimmed());
     println!("{}  {}", "Company:".dimmed(), lab.company);
     println!(
-        "  {}  {} · {} · v{}",
+        "  {}  {} · {} · v{} · {}",
         "Meta:".dimmed(),
         lab.difficulty.as_str(),
         lab.category,
-        lab.version
+        lab.version,
+        source_badge(&lab)
     );
     println!("  {}  {}", "Summary:".dimmed(), lab.summary);
 
@@ -470,6 +471,14 @@ fn info(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// `official` (green) or `community (@author)` (yellow) for display.
+fn source_badge(lab: &Lab) -> String {
+    match lab.source {
+        launcher_core::LabSource::Official => "official".green().to_string(),
+        launcher_core::LabSource::Community => lab.source_label().yellow().to_string(),
+    }
+}
+
 fn severity_marker(severity: launcher_core::Severity) -> String {
     match severity {
         launcher_core::Severity::Low => "low".green().to_string(),
@@ -484,6 +493,13 @@ async fn start(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
     let compose_file = compose_path(&lab_dir)?;
     // Refuse unsafe bindings BEFORE touching Docker.
     compose::check_compose_file(&compose_file)?;
+
+    // Community labs get a clear trust warning before anything runs.
+    if let Some(warning) = lab.trust_warning() {
+        println!();
+        println!("{}", warning.yellow().bold());
+        println!();
+    }
 
     docker::engine_version().await?;
     let project = docker::project_name(&lab.id);

@@ -1,6 +1,6 @@
 //! Safety validation for lab `docker-compose.yml` files.
 //!
-//! Rule (AGENTS.md §1/§5): every published port must bind `127.0.0.1` only.
+//! Rule (AGENTS.md Â§1/Â§5): every published port must bind `127.0.0.1` only.
 //! Anything we cannot prove is loopback-bound is refused (fail closed).
 
 use std::collections::BTreeMap;
@@ -17,6 +17,14 @@ pub const LOOPBACK: &str = "127.0.0.1";
 struct ComposeFile {
     #[serde(default)]
     services: BTreeMap<String, ComposeService>,
+    #[serde(default)]
+    networks: BTreeMap<String, NetworkConfig>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct NetworkConfig {
+    #[serde(default)]
+    internal: Option<bool>,
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -34,13 +42,59 @@ struct ComposeService {
     #[serde(default)]
     cap_add: Vec<String>,
     #[serde(default)]
+    cap_drop: Vec<String>,
+    #[serde(default)]
+    security_opt: Vec<String>,
+    #[serde(default)]
+    pids_limit: Option<u64>,
+    #[serde(default)]
+    mem_limit: Option<StringOrNumber>,
+    #[serde(default)]
+    cpus: Option<NumberOrString>,
+    #[serde(default)]
+    networks: Option<Networks>,
+    #[serde(default)]
     volumes: Vec<VolumeSpec>,
+}
+
+/// `networks:` on a service: a list (`[a, b]`) or a mapping (`a: {}`).
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum Networks {
+    List(Vec<String>),
+    Map(BTreeMap<String, serde_yaml::Value>),
+}
+
+impl Networks {
+    fn names(&self) -> Vec<String> {
+        match self {
+            Networks::List(list) => list.clone(),
+            Networks::Map(map) => map.keys().cloned().collect(),
+        }
+    }
+}
+
+/// A number or a numeric string (`cpus: 0.5` / `cpus: "0.5"`).
+#[derive(Debug, Deserialize)]
+#[serde(untagged)]
+enum NumberOrString {
+    Num(f64),
+    Str(String),
+}
+
+impl NumberOrString {
+    fn as_f64(&self) -> Option<f64> {
+        match self {
+            NumberOrString::Num(n) => Some(*n),
+            NumberOrString::Str(s) => s.trim().parse().ok(),
+        }
+    }
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
 enum PortSpec {
-    /// Short syntax: `HOST:CONTAINER`, `IP:HOST:CONTAINER`, `CONTAINER` …
+    /// Short syntax: `HOST:CONTAINER`, `IP:HOST:CONTAINER`, `CONTAINER` â€¦
     Short(String),
     /// Long syntax: a mapping with `target` / `published` / `host_ip`.
     Long {
@@ -111,7 +165,7 @@ pub fn policy_problems(yaml: &str) -> Result<Vec<String>, serde_yaml::Error> {
 
 /// Analyze compose YAML text for unsafe port bindings only. `Ok(vec)`
 /// lists every unsafe binding (empty = safe); `Err` means the file could
-/// not be parsed — which is itself a refusal to start (fail closed).
+/// not be parsed â€” which is itself a refusal to start (fail closed).
 pub fn port_problems(yaml: &str) -> Result<Vec<String>, serde_yaml::Error> {
     let file: ComposeFile = serde_yaml::from_str(yaml)?;
     Ok(problems_in(&file))
@@ -127,6 +181,35 @@ fn problems_in(file: &ComposeFile) -> Vec<String> {
         }
     }
     problems
+}
+
+/// Maximum allowed `pids_limit` (fork-bomb protection).
+pub const MAX_PIDS: u64 = 128;
+/// Maximum allowed memory limit (1 GiB).
+pub const MAX_MEMORY_BYTES: u64 = 1024 * 1024 * 1024;
+/// Maximum allowed CPU quota.
+pub const MAX_CPUS: f64 = 4.0;
+
+/// Parse a compose memory size (`256m`, `1g`, `512mb`, `268435456`).
+pub fn parse_memory(text: &str) -> Option<u64> {
+    let text = text.trim().to_ascii_lowercase();
+    let split = text
+        .find(|c: char| c.is_ascii_alphabetic())
+        .unwrap_or(text.len());
+    let (number, unit) = text.split_at(split);
+    let value: f64 = number.trim().parse().ok()?;
+    let multiplier = match unit.trim() {
+        "" | "b" => 1.0,
+        "k" | "kb" => 1e3,
+        "m" | "mb" => 1e6,
+        "g" | "gb" => 1e9,
+        "ki" | "kib" => 1024.0,
+        "mi" | "mib" => 1024.0 * 1024.0,
+        "gi" | "gib" => 1024.0 * 1024.0 * 1024.0,
+        _ => return None,
+    };
+    let bytes = value * multiplier;
+    (bytes > 0.0 && bytes.is_finite()).then_some(bytes as u64)
 }
 
 /// Container-hardening checks: a lab must stay a sandboxed web app, not
@@ -161,9 +244,96 @@ fn hardening_problems(file: &ComposeFile) -> Vec<String> {
                 ));
             }
         }
+
+        // Required sandbox settings: refuse a lab without them.
+        let unprivileged = cfg.security_opt.iter().any(|opt| {
+            matches!(
+                opt.trim(),
+                "no-new-privileges" | "no-new-privileges:true" | "no-new-privileges=true"
+            )
+        });
+        if !unprivileged {
+            problems.push(format!(
+                "service '{service}': missing security_opt: [\"no-new-privileges:true\"]"
+            ));
+        }
+        if !cfg
+            .cap_drop
+            .iter()
+            .any(|cap| cap.eq_ignore_ascii_case("ALL"))
+        {
+            problems.push(format!(
+                "service '{service}': missing cap_drop: [\"ALL\"] (drop every capability)"
+            ));
+        }
+        match cfg.pids_limit {
+            Some(limit) if limit > 0 && limit <= MAX_PIDS => {}
+            Some(limit) => problems.push(format!(
+                "service '{service}': pids_limit {limit} exceeds the maximum of {MAX_PIDS}"
+            )),
+            None => problems.push(format!(
+                "service '{service}': missing pids_limit (max {MAX_PIDS}, fork-bomb protection)"
+            )),
+        }
+        let memory = cfg.mem_limit.as_ref().and_then(|limit| match limit {
+            StringOrNumber::Str(text) => parse_memory(text),
+            StringOrNumber::Num(bytes) => Some(*bytes),
+        });
+        match memory {
+            Some(bytes) if bytes <= MAX_MEMORY_BYTES => {}
+            Some(_) => problems.push(format!(
+                "service '{service}': mem_limit exceeds the {} MiB maximum",
+                MAX_MEMORY_BYTES / (1024 * 1024)
+            )),
+            None => problems.push(format!(
+                "service '{service}': missing mem_limit (e.g. \"256m\")"
+            )),
+        }
+        match cfg.cpus.as_ref().and_then(NumberOrString::as_f64) {
+            Some(cpus) if cpus > 0.0 && cpus <= MAX_CPUS => {}
+            Some(_) => problems.push(format!(
+                "service '{service}': cpus exceeds the maximum of {MAX_CPUS}"
+            )),
+            None => problems.push(format!("service '{service}': missing cpus (e.g. 0.5)")),
+        }
+
         for (index, volume) in cfg.volumes.iter().enumerate() {
             if let Some(reason) = volume_problem(volume) {
                 problems.push(format!("service '{service}' volumes[{index}]: {reason}"));
+            }
+        }
+    }
+
+    // Network isolation: at least one internal network and every
+    // service attached to one, so containers cannot call out to the
+    // internet by default.
+    if !file.services.is_empty() {
+        let internal: Vec<&str> = file
+            .networks
+            .iter()
+            .filter(|(_, config)| config.internal == Some(true))
+            .map(|(name, _)| name.as_str())
+            .collect();
+        if internal.is_empty() {
+            problems.push(
+                "networks: define an internal network (networks: <name>: internal: true) so lab containers cannot reach the internet"
+                    .to_string(),
+            );
+        }
+        for (service, cfg) in &file.services {
+            let attached: Vec<String> = match &cfg.networks {
+                Some(networks) => networks.names(),
+                None => vec!["default".to_string()],
+            };
+            if !internal.is_empty()
+                && !attached
+                    .iter()
+                    .any(|name| internal.iter().any(|inner| inner == name))
+            {
+                problems.push(format!(
+                    "service '{service}': not attached to an internal network (internal: {:?})",
+                    internal
+                ));
             }
         }
     }
@@ -187,7 +357,7 @@ fn volume_problem(volume: &VolumeSpec) -> Option<String> {
                 return None; // anonymous volume: container path only
             }
             let source = if has_drive_prefix(text) {
-                // "C:\host\dir:/container" → source ends at the next ':'
+                // "C:\host\dir:/container" â†’ source ends at the next ':'
                 match text[2..].find(':') {
                     Some(index) => &text[..2 + index],
                     None => text.as_str(),
@@ -343,12 +513,12 @@ fn check_short(raw: &str) -> Result<(), String> {
     };
     let parts: Vec<&str> = text.split(':').collect();
     match parts.len() {
-        // `CONTAINER` alone → Docker publishes a random host port on 0.0.0.0.
+        // `CONTAINER` alone â†’ Docker publishes a random host port on 0.0.0.0.
         1 => Err(format!(
             "{raw:?} publishes a random host port on 0.0.0.0; use \"{LOOPBACK}:{0}:{0}\" instead",
             parts[0]
         )),
-        // `HOST:CONTAINER` with no IP → 0.0.0.0.
+        // `HOST:CONTAINER` with no IP â†’ 0.0.0.0.
         2 => Err(format!(
             "{raw:?} binds 0.0.0.0 (no host IP); use \"{LOOPBACK}:{0}:{1}\" instead",
             parts[0], parts[1]
@@ -416,7 +586,7 @@ mod tests {
         ok(
             "services:\n  web:\n    ports:\n      - target: 8080\n        published: 8080\n        host_ip: \"127.0.0.1\"\n",
         );
-        // not published → safe
+        // not published â†’ safe
         ok("services:\n  web:\n    ports:\n      - target: 8080\n");
         bad("services:\n  web:\n    ports:\n      - target: 8080\n        published: 8080\n");
         bad(
@@ -542,71 +712,135 @@ mod tests {
         }
     }
 
+    // ------------------------------------------------- sandbox policy
+
     fn policy(yaml: &str) -> Vec<String> {
         policy_problems(yaml).expect("yaml must parse")
     }
 
+    /// A service that satisfies every required sandbox setting, plus
+    /// `extra` lines and an internal default network.
+    fn hardened(extra: &str) -> String {
+        format!(
+            "services:\n  web:\n    security_opt: [\"no-new-privileges:true\"]\n    cap_drop: [ALL]\n    pids_limit: 128\n    mem_limit: 256m\n    cpus: 0.5\n{extra}networks:\n  default:\n    internal: true\n"
+        )
+    }
+
+    fn ok_policy(extra: &str) {
+        assert_eq!(policy(&hardened(extra)), Vec::<String>::new());
+    }
+
+    fn bad_policy(extra: &str) {
+        assert!(
+            !policy(&hardened(extra)).is_empty(),
+            "should be refused: {extra}"
+        );
+    }
+
     #[test]
     fn rejects_privileged_and_host_namespaces() {
-        assert!(!policy("services:\n  web:\n    privileged: true\n").is_empty());
-        assert!(!policy("services:\n  web:\n    network_mode: host\n").is_empty());
-        assert!(!policy("services:\n  web:\n    pid: host\n").is_empty());
-        assert!(!policy("services:\n  web:\n    cap_add: [ALL]\n").is_empty());
-        assert!(!policy("services:\n  web:\n    cap_add: [SYS_ADMIN]\n").is_empty());
-        assert!(!policy("services:\n  web:\n    devices: [\"/dev/sda\"]\n").is_empty());
-        // Normal settings stay allowed.
-        assert!(
-            policy("services:\n  web:\n    image: nginx\n    cap_add: [NET_BIND_SERVICE]\n")
-                .is_empty()
+        bad_policy("    privileged: true\n");
+        bad_policy("    network_mode: host\n");
+        bad_policy("    pid: host\n");
+        bad_policy("    cap_add: [ALL]\n");
+        bad_policy("    cap_add: [SYS_ADMIN]\n");
+        bad_policy("    devices: [\"/dev/sda\"]\n");
+        // Minimal extra capabilities are allowed.
+        ok_policy("    cap_add: [NET_BIND_SERVICE]\n");
+        ok_policy("    privileged: false\n");
+    }
+
+    #[test]
+    fn requires_the_sandbox_settings() {
+        // Each required setting is refused when missing.
+        for missing in [
+            "    security_opt: [\"no-new-privileges:true\"]\n",
+            "    cap_drop: [ALL]\n",
+            "    pids_limit: 128\n",
+            "    mem_limit: 256m\n",
+            "    cpus: 0.5\n",
+        ] {
+            let yaml = hardened("").replace(missing, "");
+            assert!(
+                !policy(&yaml).is_empty(),
+                "missing setting must be refused: {missing}"
+            );
+        }
+        // Out-of-budget values are refused.
+        for (from, to) in [
+            ("pids_limit: 128", "pids_limit: 100000"),
+            ("mem_limit: 256m", "mem_limit: 8g"),
+            ("cpus: 0.5", "cpus: 32"),
+        ] {
+            assert!(
+                !policy(&hardened("").replace(from, to)).is_empty(),
+                "{to} must be refused"
+            );
+        }
+        // String forms are accepted.
+        assert_eq!(
+            policy(&hardened("").replace("cpus: 0.5", "cpus: \"2.0\"")),
+            Vec::<String>::new()
         );
-        assert!(policy("services:\n  web:\n    privileged: false\n").is_empty());
+        assert_eq!(
+            policy(&hardened("").replace("mem_limit: 256m", "mem_limit: 512MiB")),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn requires_an_internal_network() {
+        // No internal network at all.
+        let yaml = hardened("").replace("networks:\n  default:\n    internal: true\n", "");
+        assert!(!policy(&yaml).is_empty());
+        // Internal network exists but the service is not attached to it.
+        let yaml = "services:\n  web:\n    security_opt: [\"no-new-privileges:true\"]\n    cap_drop: [ALL]\n    pids_limit: 128\n    mem_limit: 256m\n    cpus: 0.5\n    networks: [public]\nnetworks:\n  public: {}\n  isolated:\n    internal: true\n";
+        assert!(!policy(yaml).is_empty());
+        // Attached explicitly.
+        let yaml = "services:\n  web:\n    security_opt: [\"no-new-privileges:true\"]\n    cap_drop: [ALL]\n    pids_limit: 128\n    mem_limit: 256m\n    cpus: 0.5\n    networks: [isolated]\nnetworks:\n  isolated:\n    internal: true\n";
+        assert_eq!(policy(yaml), Vec::<String>::new());
+    }
+
+    #[test]
+    fn parses_memory_sizes() {
+        assert_eq!(parse_memory("256m"), Some(256_000_000));
+        assert_eq!(parse_memory("1g"), Some(1_000_000_000));
+        assert_eq!(parse_memory("512MiB"), Some(512 * 1024 * 1024));
+        assert_eq!(parse_memory("268435456"), Some(268_435_456));
+        assert_eq!(parse_memory("nope"), None);
+        assert_eq!(parse_memory("0"), None);
     }
 
     #[test]
     fn rejects_host_path_mounts() {
         // Docker socket (short and long syntax).
-        assert!(
-            !policy(
-                "services:\n  w:\n    volumes: [\"/var/run/docker.sock:/var/run/docker.sock\"]\n"
-            )
-            .is_empty()
-        );
-        assert!(
-            !policy(
-                "services:\n  w:\n    volumes:\n      - type: bind\n        source: /var/run/docker.sock\n        target: /sock\n"
-            )
-            .is_empty()
+        bad_policy("    volumes: [\"/var/run/docker.sock:/var/run/docker.sock\"]\n");
+        bad_policy(
+            "    volumes:\n      - type: bind\n        source: /var/run/docker.sock\n        target: /sock\n",
         );
         // Absolute host paths, both platforms.
-        assert!(!policy("services:\n  w:\n    volumes: [\"/etc:/host-etc\"]\n").is_empty());
-        assert!(!policy("services:\n  w:\n    volumes: [\"C:\\\\Users:/users\"]\n").is_empty());
+        bad_policy("    volumes: [\"/etc:/host-etc\"]\n");
+        bad_policy("    volumes: [\"C:\\\\Users:/users\"]\n");
         // Escaping the lab folder.
-        assert!(!policy("services:\n  w:\n    volumes: [\"../../secret:/secret\"]\n").is_empty());
+        bad_policy("    volumes: [\"../../secret:/secret\"]\n");
         // Legitimate: named volumes and paths inside the lab folder.
-        assert!(
-            policy("services:\n  db:\n    volumes: [\"paynest-db:/var/lib/postgresql/data\"]\n")
-                .is_empty()
-        );
-        assert!(
-            policy(
-                "services:\n  web:\n    volumes: [\"./src/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro\"]\n"
-            )
-            .is_empty()
-        );
-        assert!(
-            policy(
-                "services:\n  web:\n    volumes: [\"data:/data\", \"./Caddyfile:/etc/caddy/Caddyfile:ro\"]\n"
-            )
-            .is_empty()
-        );
+        ok_policy("    volumes: [\"paynest-db:/var/lib/postgresql/data\"]\n");
+        ok_policy("    volumes: [\"./src/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro\"]\n");
+        ok_policy("    volumes: [\"data:/data\", \"./Caddyfile:/etc/caddy/Caddyfile:ro\"]\n");
     }
 
     #[test]
     fn real_compose_files_pass_the_full_policy() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../labs");
+        // The proxy is infrastructure, not a downloadable lab: it needs
+        // host access for routing, so only its port bindings are checked.
+        let proxy = root.join("_proxy/docker-compose.yml");
+        if proxy.exists() {
+            let text = std::fs::read_to_string(&proxy).unwrap();
+            assert_eq!(port_problems(&text).unwrap(), Vec::<String>::new());
+        }
         for file in [
             "_template/docker-compose.yml",
-            "_proxy/docker-compose.yml",
             "hello/docker-compose.yml",
             "paynest/docker-compose.yml",
         ] {
