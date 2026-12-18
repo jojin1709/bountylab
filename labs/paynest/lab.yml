@@ -1,0 +1,57 @@
+id: paynest
+name: PayNest
+company: PayNest Inc. (fictional)
+category: fintech
+difficulty: medium
+version: 1
+summary: Wallet and invoicing platform with a public API.
+
+scope:
+  in:
+    - http://paynest.bountylab.local
+    - http://api.paynest.bountylab.local
+    - http://127.0.0.1:18081
+    - http://127.0.0.1:18082
+  out:
+    - anything outside *.bountylab.local and 127.0.0.1:18081/18082
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - paynest.bountylab.local
+  - api.paynest.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+  - { email: bob@test.local, password: "Bob#2026", role: user }
+
+bugs:
+  - id: idor-invoice-notes
+    title: IDOR on invoice detail leaks other users' internal notes
+    severity: high
+    cwe: CWE-639
+    points: 300
+    flag_hash: "f230eacb1bcffc1f22f02941c4db535487ad5f3c75ff0d90786d179b3d35875a"
+  - id: jwt-algorithm-confusion
+    title: JWT RS/HS algorithm confusion allows forging admin tokens
+    severity: critical
+    cwe: CWE-347
+    points: 500
+    flag_hash: "07eee24349e2519081db67cf75717e00ce576e11db05b0e53abc12dc9f4d45f3"
+  - id: transfer-race-overdraft
+    title: Race condition in wallet transfer allows overdraft
+    severity: high
+    cwe: CWE-362
+    points: 400
+    flag_hash: "4f68b3c1bdc322f1d897c02368e5e23bcc12304ab9fe3a71fbe89a6180b0f408"
+  - id: reset-request-idor
+    title: Password reset status endpoint leaks tokens (account takeover chain)
+    severity: critical
+    cwe: CWE-639
+    points: 500
+    flag_hash: "46ece036f0ea69aeb38ef140593d8b07a8889079c4188d826079cd1f198f00e2"
+
+hints:
+  - { bug: idor-invoice-notes, text: "Invoice ids are sequential — does the detail endpoint care whose invoice you ask for?" }
+  - { bug: jwt-algorithm-confusion, text: "The API accepts both RS256 and HS256. Which key does it verify HS256 with?" }
+  - { bug: transfer-race-overdraft, text: "What happens when two transfers pass the balance check at exactly the same time?" }
+  - { bug: reset-request-idor, text: "Reset request ids look very small. Does the status endpoint check that you own the request?" }

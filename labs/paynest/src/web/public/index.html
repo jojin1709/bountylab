@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PayNest — Wallet & Invoicing</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">Pay<span>Nest</span></div>
+      <div id="user-chip" class="chip hidden"></div>
+    </header>
+
+    <main>
+      <!-- Login -->
+      <section id="view-login" class="card login-card">
+        <h1>Sign in</h1>
+        <p class="muted">Use your test account to open the dashboard.</p>
+        <form id="login-form">
+          <label>Email <input id="login-email" type="email" autocomplete="username" required /></label>
+          <label>Password <input id="login-password" type="password" autocomplete="current-password" required /></label>
+          <button type="submit">Sign in</button>
+          <p id="login-error" class="error hidden"></p>
+        </form>
+        <p class="muted small">
+          Test accounts: alice@test.local / Alice#2026 · bob@test.local / Bob#2026
+        </p>
+      </section>
+
+      <!-- App -->
+      <section id="view-app" class="hidden">
+        <nav class="tabs">
+          <button data-tab="invoices" class="tab active">Invoices</button>
+          <button data-tab="wallet" class="tab">Wallet</button>
+          <button data-tab="tickets" class="tab">Support</button>
+          <button id="logout" class="tab ghost">Log out</button>
+        </nav>
+
+        <div id="tab-invoices" class="tab-panel">
+          <div class="card">
+            <h2>Your invoices</h2>
+            <table>
+              <thead>
+                <tr><th>#</th><th>Number</th><th>Amount</th><th>Status</th><th></th></tr>
+              </thead>
+              <tbody id="invoice-rows"></tbody>
+            </table>
+          </div>
+          <div id="invoice-detail" class="card hidden">
+            <h2>Invoice detail</h2>
+            <pre id="invoice-json"></pre>
+          </div>
+        </div>
+
+        <div id="tab-wallet" class="tab-panel hidden">
+          <div class="card">
+            <h2>Wallet</h2>
+            <p class="balance"><span id="wallet-balance">—</span></p>
+            <p id="wallet-note" class="note hidden"></p>
+          </div>
+          <div class="card">
+            <h2>Send money</h2>
+            <form id="transfer-form">
+              <label>Recipient <input id="transfer-to" type="text" placeholder="bob@test.local" required /></label>
+              <label>Amount <input id="transfer-amount" type="number" min="0.01" step="0.01" required /></label>
+              <button type="submit">Transfer</button>
+            </form>
+            <p id="transfer-result" class="muted hidden"></p>
+          </div>
+        </div>
+
+        <div id="tab-tickets" class="tab-panel hidden">
+          <div class="card">
+            <h2>Support tickets</h2>
+            <div id="ticket-list"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="muted small">PayNest Inc. (fictional) · BountyLab practice environment</footer>
+    <script src="app.js"></script>
+  </body>
+</html>

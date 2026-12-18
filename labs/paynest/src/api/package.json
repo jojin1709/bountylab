@@ -1,0 +1,15 @@
+{
+  "name": "paynest-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "PayNest wallet and invoicing API (intentionally vulnerable lab)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1"
+  }
+}
