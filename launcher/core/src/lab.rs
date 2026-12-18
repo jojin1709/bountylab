@@ -23,6 +23,17 @@ pub enum Severity {
     Critical,
 }
 
+impl Difficulty {
+    /// Lowercase display form (`easy`, `medium`, `hard`).
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Difficulty::Easy => "easy",
+            Difficulty::Medium => "medium",
+            Difficulty::Hard => "hard",
+        }
+    }
+}
+
 /// In-scope and out-of-scope targets shown to the player.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(deny_unknown_fields)]

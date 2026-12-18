@@ -91,6 +91,18 @@ fn finds_labs_dir_by_walking_up() {
 }
 
 #[test]
+fn template_lab_is_valid() {
+    // labs/_template/lab.yml must always parse and validate, so authors can
+    // copy it and only edit values.
+    let template = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../labs/_template/lab.yml");
+    let lab = load_one(&template).expect("labs/_template/lab.yml must stay valid");
+    assert_eq!(lab.id, "my-lab");
+    assert_eq!(lab.bugs.len(), 1);
+    assert_eq!(lab.hints.len(), 1);
+    assert!(lab.validate().is_empty());
+}
+
+#[test]
 fn missing_labs_dir_errors() {
     let err = find_labs_dir(&std::env::temp_dir()).unwrap_err();
     assert!(
