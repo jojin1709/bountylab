@@ -54,8 +54,8 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 | 3 | First real lab: **PayNest** (fintech, 4 bugs) | ✅ built, live test after reboot |
 | 4 | `*.bountylab.local` hostnames + Burp helper | ✅ code, live test after reboot |
 | 5 | Hints, flag submission, progress & points | ✅ done |
-| 6 | Signed lab updates + GitHub Actions / GHCR | ⏳ next |
-| 7 | Desktop app (Tauri 2 + Svelte 5) | ⏳ |
+| 6 | Signed lab updates + GitHub Actions / GHCR | ✅ done |
+| 7 | Desktop app (Tauri 2 + Svelte 5) | ⏳ next |
 | 8 | Website (SvelteKit) | ⏳ |
 | 9 | Installer, security review, release | ⏳ |
 
@@ -94,7 +94,7 @@ alpha  Alpha Lab  web       easy        1     100
 | `bountylab hint <lab>` | Reveal the next hint (one at a time) | ✅ |
 | `bountylab submit <lab> <flag>` | Verify a flag (SHA-256), award points | ✅ |
 | `bountylab solution <lab>` | Unlock the writeup after all bugs are found | ✅ |
-| `bountylab update` | Download new labs from the signed GitHub index | Phase 6 |
+| `bountylab update` | Download new labs from the signed GitHub index | ✅ |
 | `bountylab hosts add\|remove\|status` | Manage `*.bountylab.local` entries + Caddy proxy (asks for admin, always reversible) | ✅ |
 
 Progress lives in `~/.bountylab/progress.json`. Nothing is sent anywhere.
