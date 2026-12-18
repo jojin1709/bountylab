@@ -56,6 +56,10 @@ jobs:
           set -euo pipefail
           mkdir -p dist/images
           : > dist/images/digests.txt
+          # Canary: prove the registry credential works at all in this job.
+          docker pull alpine:3.20
+          docker tag alpine:3.20 "$REGISTRY/$OWNER/bountylab-canary:ci"
+          docker push "$REGISTRY/$OWNER/bountylab-canary:ci"
           for id in ${{ steps.discover.outputs.labs }}; do
             file="labs/$id/docker-compose.yml"
             [ -f "$file" ] || continue
