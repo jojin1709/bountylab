@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" role="img" aria-label="BountyLab logo">
+  <defs>
+    <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a84ff"/>
+      <stop offset="1" stop-color="#0071e3"/>
+    </linearGradient>
+  </defs>
+  <!-- Shield: safe, local-only lab -->
+  <path d="M60 6 L106 23 v39 c0 27-19 44-46 52 C33 106 14 89 14 62 V23 Z"
+        fill="url(#shield)"/>
+  <path d="M60 14 L98 28 v34 c0 22-16 37-38 44 C38 99 22 84 22 62 V28 Z"
+        fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="2"/>
+  <!-- Capture-the-flag pennant -->
+  <rect x="53" y="34" width="5" height="50" rx="2.5" fill="#ffffff"/>
+  <path d="M58 37 h27 l-9 11 9 11 H58 Z" fill="#ffffff"/>
+</svg>

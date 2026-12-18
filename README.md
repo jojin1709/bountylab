@@ -1,16 +1,165 @@
-# BountyLab
+<p align="center">
+  <img src="docs/assets/logo.svg" width="120" height="120" alt="BountyLab Logo" />
+</p>
 
-Free, open-source desktop app + CLI that lets cybersecurity students run **realistic,
-intentionally vulnerable fake bug bounty programs** locally in Docker and practice
-with Burp Suite, like on a real HackerOne/Bugcrowd program.
+<h1 align="center">BountyLab</h1>
 
-> **INTENTIONALLY VULNERABLE.** Labs run locally only (`127.0.0.1`). Never expose them
-> to the internet. For educational use only.
+<p align="center"><em>Practice real bug bounty hunting — locally.</em></p>
+
+<p align="center"><em>A free, open-source desktop app + CLI that runs realistic, intentionally vulnerable fake bug bounty programs in Docker — scoped, hinted and scored like HackerOne / Bugcrowd.</em></p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1d1d1f?style=flat-square" alt="MIT License"></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-stable-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust stable"></a>
+  <a href="https://v2.tauri.app/"><img src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white" alt="Tauri 2"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20first-214fc4?style=flat-square" alt="Platform: Windows first">
+  <br>
+  <a href="https://github.com/jojin1709/bountylab/stargazers"><img src="https://img.shields.io/github/stars/jojin1709/bountylab?style=social" alt="GitHub stars"></a>
+  <a href="https://github.com/sponsors/jojin1709"><img src="https://img.shields.io/github/sponsors/jojin1709?style=social&label=Sponsor" alt="GitHub Sponsors"></a>
+</p>
+
+<p align="center">Rust + Tauri 2 + Svelte 5 · Docker labs bound to <code>127.0.0.1</code> only · Flags verified by SHA-256 · Fictional companies only</p>
+
+<p align="center">
+  <a href="docs/lab-format.md">Lab format</a> ·
+  <a href="AGENTS.md">Roadmap</a> ·
+  <a href="https://github.com/jojin1709/bountylab/issues">Issues</a>
+</p>
+
+<p align="center">Made in India 🇮🇳 by <a href="https://github.com/jojin1709">JOJIN JOHN</a> · <a href="https://github.com/sponsors/jojin1709">❤️ Sponsor me</a> · <a href="https://www.linkedin.com/in/jojin-john/">LinkedIn</a></p>
+
+<sub><strong>INTENTIONALLY VULNERABLE.</strong> Labs run locally on <code>127.0.0.1</code> only. Never expose them to the internet. For educational use only.</sub>
+
+---
+
+## Why BountyLab
+
+- **Realistic fake programs** — every lab is a fictional company with a scope page (in/out of scope, rules, severity table), a vulnerable web app + API, test accounts, and several subtle, chainable bugs (IDOR, JWT flaws, race conditions, broken password reset, …).
+- **Your real toolchain** — labs run in Docker, so you practice with Burp Suite / curl exactly like on a live HackerOne or Bugcrowd engagement.
+- **Flags, points, hints, writeups** — submit SHA-256-verified flags for points, reveal hints one at a time, and unlock the full solution only after every bug is found (or you confirm you give up).
+- **Safe by construction** — labs bind to `127.0.0.1` only, `lab.yml` may never contain a plain flag (the loader rejects `FLAG{`), and the launcher only talks to the Docker API — never arbitrary shell from lab files.
+- **Desktop app + CLI** — a clean, Apple-style Tauri 2 + Svelte 5 UI (light & dark from day one) on top of a fully scriptable Rust CLI.
+
+---
 
 ## Status
 
-Pre-alpha — under active development. Roadmap lives in [AGENTS.md](AGENTS.md).
+Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan.
 
-## License
+| Phase | Feature | Status |
+| --- | --- | --- |
+| 0 | Repo setup, toolchain | ✅ done |
+| 1 | Core crate, `lab.yml` format, `bountylab list` | ✅ done |
+| 2 | Docker control (`doctor`, `start`, `stop`, `reset`, `info`) | ⏳ next |
+| 3 | First real lab: **PayNest** (fintech, 4 bugs) | ⏳ |
+| 4 | `*.bountylab.local` hostnames + Burp helper | ⏳ |
+| 5 | Hints, flag submission, progress & points | ⏳ |
+| 6 | Signed lab updates + GitHub Actions / GHCR | ⏳ |
+| 7 | Desktop app (Tauri 2 + Svelte 5) | ⏳ |
+| 8 | Website (SvelteKit) | ⏳ |
+| 9 | Installer, security review, release | ⏳ |
 
-MIT — see [LICENSE](LICENSE). Lab content is for educational use only.
+---
+
+## Quick start
+
+**Prerequisites:** [Git](https://git-scm.com/), [Rust](https://rustup.rs/) (stable — MSVC toolchain on Windows). Docker is required from Phase 2 onwards.
+
+```powershell
+git clone https://github.com/jojin1709/bountylab.git
+cd bountylab\launcher
+cargo test --workspace                          # 16 tests
+cargo run -p bountylab-cli -- list              # scan labs/ and print the table
+```
+
+```text
+ID     NAME       CATEGORY  DIFFICULTY  BUGS  POINTS
+alpha  Alpha Lab  web       easy        1     100
+
+1 lab(s), 100 total points
+```
+
+---
+
+## CLI commands (v1)
+
+| Command | What it does | Status |
+| --- | --- | --- |
+| `bountylab list` | Show all labs (id, category, difficulty, bugs, points) | ✅ |
+| `bountylab doctor` | Check Docker, WSL2, ports, permissions | Phase 2 |
+| `bountylab info <lab>` | Scope, rules, test accounts | Phase 2 |
+| `bountylab start <lab>` | Pull images, start containers, print scope + URLs | Phase 2 |
+| `bountylab stop <lab>` / `reset <lab>` | Stop containers / wipe data and restart fresh | Phase 2 |
+| `bountylab hint <lab>` | Reveal the next hint (one at a time) | Phase 5 |
+| `bountylab submit <lab> <flag>` | Verify a flag (SHA-256), award points | Phase 5 |
+| `bountylab solution <lab>` | Unlock the writeup after all bugs are found | Phase 5 |
+| `bountylab update` | Download new labs from the signed GitHub index | Phase 6 |
+| `bountylab hosts add\|remove` | Manage hosts entries (asks for admin, always reversible) | Phase 4 |
+
+Progress lives in `~/.bountylab/progress.json`. Nothing is sent anywhere.
+
+---
+
+## Lab format
+
+Each lab is one folder with a `lab.yml` contract — required fields, unique ids, and **hashed flags only** (the loader rejects any `lab.yml` containing `FLAG{`):
+
+```yaml
+id: paynest
+name: PayNest
+company: PayNest Inc. (fictional)
+difficulty: medium          # easy | medium | hard
+hosts: [paynest.bountylab.local]
+bugs:
+  - id: idor-invoices
+    title: IDOR on invoice endpoint
+    severity: high          # low | medium | high | critical
+    cwe: CWE-639
+    points: 300
+    flag_hash: "<sha256 of the flag>"
+```
+
+Full contract: **[docs/lab-format.md](docs/lab-format.md)** · copy **[labs/_template/](labs/_template/)** to start a new lab.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    CLI["bountylab CLI (clap)"] --> CORE["launcher-core (lab.yml model + loader + validation)"]
+    APP["Tauri 2 + Svelte 5 app"] --> CORE
+    CORE --> DOCK["bollard → Docker / Compose"]
+    DOCK --> LABS["labs/* containers on 127.0.0.1"]
+    CORE --> PROG["~/.bountylab/progress.json"]
+```
+
+| Crate / folder | Responsibility |
+| --- | --- |
+| [`launcher/core`](launcher/core) | `lab.yml` data model, validation rules, folder loader, errors (`thiserror`). |
+| [`launcher/cli`](launcher/cli) | `bountylab` binary (`clap` + `colored`): `list` today, Docker commands next. |
+| `launcher/app` | Tauri 2 + Svelte 5 desktop UI (Phase 7). |
+| [`labs/`](labs) | One folder per lab: `lab.yml`, compose file, scope README, hints, locked solution, report template. |
+| [`docs/`](docs) | Lab format contract and authoring guides. |
+
+---
+
+## Safety rules
+
+1. Labs bind to **`127.0.0.1` only** — never `0.0.0.0`, never LAN or internet.
+2. **Fictional companies only** — no real company names, real data, or real credentials. Bug *patterns* are rebuilt from scratch.
+3. **No plain flags in `lab.yml`** — only SHA-256 hashes; plain flags live only in the locked `solution.md`.
+4. **No real malware** — vulnerabilities stay inside the lab containers and never damage the host.
+5. Every lab README starts with: *"INTENTIONALLY VULNERABLE. Run locally only. Never expose to the internet."*
+
+---
+
+## License & policies
+
+BountyLab's launcher is **MIT** — see [LICENSE](LICENSE). Lab content is for **educational use only**.
+
+- [LICENSE](LICENSE) · [AGENTS.md](AGENTS.md) (roadmap & rules) · [docs/lab-format.md](docs/lab-format.md) · [Security policy](https://github.com/jojin1709/bountylab/security/policy)
+
+<p align="center">
+  <sub>Developed by <strong>JOJIN JOHN</strong> · <a href="mailto:jojinn1709@gmail.com">jojinn1709@gmail.com</a> · All companies and programs in labs are fictional. Not affiliated with HackerOne, Bugcrowd, Sony, or Microsoft.</sub>
+</p>
