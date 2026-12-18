@@ -55,8 +55,8 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 | 4 | `*.bountylab.local` hostnames + Burp helper | ✅ code, live test after reboot |
 | 5 | Hints, flag submission, progress & points | ✅ done |
 | 6 | Signed lab updates + GitHub Actions / GHCR | ✅ done |
-| 7 | Desktop app (Tauri 2 + Svelte 5) | ⏳ next |
-| 8 | Website (SvelteKit) | ⏳ |
+| 7 | Desktop app (Tauri 2 + Svelte 5) | ✅ built, live flow after reboot |
+| 8 | Website (SvelteKit) | ⏳ next |
 | 9 | Installer, security review, release | ⏳ |
 
 ---

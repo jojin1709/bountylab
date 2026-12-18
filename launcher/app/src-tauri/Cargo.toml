@@ -1,0 +1,32 @@
+[package]
+name = "bountylab-app"
+version = "0.1.0"
+description = "BountyLab desktop app (Tauri 2 + Svelte)"
+edition = "2024"
+license = "MIT"
+
+# This crate is its own workspace: it is built by the Tauri CLI, not by
+# `cargo build --workspace` in launcher/.
+[workspace]
+
+[lib]
+name = "bountylab_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+launcher-core = { path = "../../core" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

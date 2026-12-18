@@ -1,0 +1,535 @@
+//! Tauri commands: thin wrappers around `launcher-core` plus the small
+//! view types the Svelte UI consumes. All long-running work is async so
+//! the window stays responsive; start/update also stream progress events
+//! (`lab-progress`) to the frontend.
+
+use std::path::{Path, PathBuf};
+
+use launcher_core::{
+    Lab, compose, docker, find_lab, find_labs_dir, hosts, load_all, progress, proxy, update,
+};
+use serde::Serialize;
+use tauri::{AppHandle, Emitter};
+
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}
+
+fn progress_store() -> Result<progress::Progress, String> {
+    let path = progress::Progress::default_path().map_err(err)?;
+    progress::Progress::load_from(&path).map_err(err)
+}
+
+fn save_progress(store: &progress::Progress) -> Result<(), String> {
+    let path = progress::Progress::default_path().map_err(err)?;
+    store.save_to(&path).map_err(err)
+}
+
+#[derive(Clone, Serialize)]
+struct ProgressEvent {
+    action: String,
+    stage: String,
+}
+
+fn emit(app: &AppHandle, action: &str, stage: &str) {
+    let _ = app.emit(
+        "lab-progress",
+        ProgressEvent {
+            action: action.to_string(),
+            stage: stage.to_string(),
+        },
+    );
+}
+
+// ----------------------------------------------------------------- views
+
+#[derive(Serialize)]
+pub struct LabSummary {
+    pub id: String,
+    pub name: String,
+    pub company: String,
+    pub category: String,
+    pub difficulty: String,
+    pub summary: String,
+    pub bugs: usize,
+    pub points: u32,
+    pub found: usize,
+    pub earned: u32,
+    pub hints: usize,
+    pub hints_revealed: usize,
+    pub solution_unlocked: bool,
+}
+
+#[derive(Serialize)]
+pub struct BugView {
+    pub id: String,
+    pub title: String,
+    pub severity: String,
+    pub cwe: String,
+    pub points: u32,
+    pub found: bool,
+}
+
+#[derive(Serialize)]
+pub struct AccountView {
+    pub email: String,
+    pub password: String,
+    pub role: String,
+}
+
+#[derive(Serialize)]
+pub struct HintSlot {
+    pub index: usize,
+    pub bug: String,
+    pub revealed: bool,
+    pub text: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct LabDetail {
+    #[serde(flatten)]
+    pub summary: LabSummary,
+    pub scope_in: Vec<String>,
+    pub scope_out: Vec<String>,
+    pub hosts: Vec<String>,
+    pub accounts: Vec<AccountView>,
+    pub bugs_detail: Vec<BugView>,
+    pub hints_detail: Vec<HintSlot>,
+}
+
+#[derive(Serialize, Default)]
+pub struct EngineStatus {
+    pub docker: Option<String>,
+    pub compose: Option<String>,
+    pub error: Option<String>,
+    pub proxy_running: bool,
+    pub hosts_block: bool,
+    pub port_80_free: bool,
+}
+
+#[derive(Serialize)]
+pub struct RouteView {
+    pub host: String,
+    pub port: u16,
+    pub service: String,
+    pub lab_id: String,
+}
+
+#[derive(Serialize)]
+pub struct HostsStatus {
+    pub block_present: bool,
+    pub routes: Vec<RouteView>,
+    pub warnings: Vec<String>,
+    pub proxy_running: bool,
+}
+
+#[derive(Serialize)]
+pub struct HintView {
+    pub index: usize,
+    pub total: usize,
+    pub bug: String,
+    pub text: String,
+}
+
+#[derive(Serialize)]
+pub struct SubmitResult {
+    pub ok: bool,
+    pub message: String,
+    pub bug: Option<String>,
+    pub points: u32,
+    pub found: usize,
+    pub total: usize,
+    pub lab_complete: bool,
+}
+
+#[derive(Serialize)]
+pub struct UpdateView {
+    pub updated: Vec<String>,
+    pub unchanged: Vec<String>,
+}
+
+fn summary_of(lab: &Lab, store: &progress::Progress) -> LabSummary {
+    let p = store.lab(&lab.id);
+    LabSummary {
+        id: lab.id.clone(),
+        name: lab.name.clone(),
+        company: lab.company.clone(),
+        category: lab.category.clone(),
+        difficulty: lab.difficulty.as_str().to_string(),
+        summary: lab.summary.clone(),
+        bugs: lab.bugs.len(),
+        points: lab.total_points(),
+        found: p.found.len(),
+        earned: p.points(),
+        hints: lab.hints.len(),
+        hints_revealed: p.hints_revealed,
+        solution_unlocked: p.solution_unlocked,
+    }
+}
+
+// --------------------------------------------------------------- basics
+
+/// Best guess for the labs folder: `BOUNTYLAB_LABS_DIR`, then a `labs`
+/// folder above the current directory, then `~/.bountylab/labs`.
+#[tauri::command]
+pub async fn default_labs_dir() -> String {
+    if let Ok(dir) = std::env::var("BOUNTYLAB_LABS_DIR")
+        && !dir.trim().is_empty()
+    {
+        return dir;
+    }
+    let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    if let Ok(dir) = find_labs_dir(&cwd) {
+        return dir.display().to_string();
+    }
+    progress::home_dir()
+        .map(|home| home.join(".bountylab").join("labs").display().to_string())
+        .unwrap_or_else(|_| "labs".to_string())
+}
+
+#[tauri::command]
+pub async fn list_labs(labs_dir: String) -> Result<Vec<LabSummary>, String> {
+    let store = progress_store()?;
+    let labs = load_all(Path::new(&labs_dir)).map_err(err)?;
+    Ok(labs.iter().map(|lab| summary_of(lab, &store)).collect())
+}
+
+#[tauri::command]
+pub async fn lab_detail(labs_dir: String, id: String) -> Result<LabDetail, String> {
+    let store = progress_store()?;
+    let (lab, _dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
+    let p = store.lab(&lab.id);
+    Ok(LabDetail {
+        summary: summary_of(&lab, &store),
+        scope_in: lab.scope.in_scope.clone(),
+        scope_out: lab.scope.out.clone(),
+        hosts: lab.hosts.clone(),
+        accounts: lab
+            .accounts
+            .iter()
+            .map(|a| AccountView {
+                email: a.email.clone(),
+                password: a.password.clone(),
+                role: a.role.clone(),
+            })
+            .collect(),
+        bugs_detail: lab
+            .bugs
+            .iter()
+            .map(|bug| BugView {
+                id: bug.id.clone(),
+                title: bug.title.clone(),
+                severity: format!("{:?}", bug.severity).to_lowercase(),
+                cwe: bug.cwe.clone(),
+                points: bug.points,
+                found: p.found.contains_key(&bug.id),
+            })
+            .collect(),
+        hints_detail: lab
+            .hints
+            .iter()
+            .enumerate()
+            .map(|(index, hint)| HintSlot {
+                index,
+                bug: hint.bug.clone(),
+                revealed: index < p.hints_revealed,
+                text: (index < p.hints_revealed).then(|| hint.text.clone()),
+            })
+            .collect(),
+    })
+}
+
+#[tauri::command]
+pub async fn engine_status() -> EngineStatus {
+    let mut status = EngineStatus::default();
+    match docker::engine_version().await {
+        Ok(version) => status.docker = Some(version),
+        Err(e) => status.error = Some(err(e)),
+    }
+    if let Ok(version) = docker::compose_version() {
+        status.compose = Some(version);
+    }
+    status.proxy_running = proxy::proxy_running().await.unwrap_or(false);
+    status.hosts_block = hosts::read_hosts()
+        .map(|content| hosts::block_present(&content))
+        .unwrap_or(false);
+    status.port_80_free = std::net::TcpListener::bind(("127.0.0.1", 80))
+        .map(|listener| {
+            drop(listener);
+            true
+        })
+        .unwrap_or(false);
+    status
+}
+
+// --------------------------------------------------------------- docker
+
+#[tauri::command]
+pub async fn lab_state(id: String) -> Result<String, String> {
+    let project = docker::project_name(&id);
+    let containers = docker::project_containers(&project).await.map_err(err)?;
+    Ok(docker::derive_state(&containers).to_string())
+}
+
+#[tauri::command]
+pub async fn start_lab(app: AppHandle, labs_dir: String, id: String) -> Result<String, String> {
+    let (lab, lab_dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
+    let compose_file = lab_dir.join("docker-compose.yml");
+    if !compose_file.is_file() {
+        return Err(format!(
+            "compose file not found: {}",
+            compose_file.display()
+        ));
+    }
+
+    emit(&app, "start", "checking port safety");
+    compose::check_compose_file(&compose_file).map_err(err)?;
+
+    emit(&app, "start", "connecting to Docker");
+    docker::engine_version().await.map_err(err)?;
+    let project = docker::project_name(&lab.id);
+
+    emit(
+        &app,
+        "start",
+        "building and starting containers (the first run may pull images)",
+    );
+    docker::compose_up(&compose_file, &project, true).map_err(err)?;
+
+    emit(&app, "start", "waiting for containers");
+    let containers = docker::project_containers(&project).await.map_err(err)?;
+    let state = docker::derive_state(&containers);
+    emit(&app, "start", &format!("'{}' is {state}", lab.name));
+    Ok(state.to_string())
+}
+
+#[tauri::command]
+pub async fn stop_lab(id: String) -> Result<String, String> {
+    docker::engine_version().await.map_err(err)?;
+    let project = docker::project_name(&id);
+    let stopped = docker::stop_project(&project).await.map_err(err)?;
+    Ok(format!("stopped {stopped} container(s)"))
+}
+
+#[tauri::command]
+pub async fn reset_lab(app: AppHandle, labs_dir: String, id: String) -> Result<String, String> {
+    let (lab, lab_dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
+    let compose_file = lab_dir.join("docker-compose.yml");
+    if !compose_file.is_file() {
+        return Err(format!(
+            "compose file not found: {}",
+            compose_file.display()
+        ));
+    }
+    emit(&app, "reset", "checking port safety");
+    compose::check_compose_file(&compose_file).map_err(err)?;
+    docker::engine_version().await.map_err(err)?;
+    let project = docker::project_name(&lab.id);
+
+    emit(&app, "reset", "wiping data");
+    docker::compose_down(&compose_file, &project, true).map_err(err)?;
+    emit(&app, "reset", "rebuilding and starting");
+    docker::compose_up(&compose_file, &project, true).map_err(err)?;
+    let containers = docker::project_containers(&project).await.map_err(err)?;
+    let state = docker::derive_state(&containers);
+    emit(&app, "reset", &format!("'{}' is {state}", lab.name));
+    Ok(state.to_string())
+}
+
+#[tauri::command]
+pub async fn lab_logs(id: String, tail: usize) -> Result<String, String> {
+    docker::engine_version().await.map_err(err)?;
+    let project = docker::project_name(&id);
+    docker::project_logs(&project, tail).await.map_err(err)
+}
+
+// ---------------------------------------------------------------- player
+
+#[tauri::command]
+pub async fn reveal_hint(labs_dir: String, id: String) -> Result<Option<HintView>, String> {
+    let (lab, _dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
+    let mut store = progress_store()?;
+    let Some((index, total)) = store.reveal_hint(&lab) else {
+        return Ok(None);
+    };
+    save_progress(&store)?;
+    let hint = &lab.hints[index];
+    Ok(Some(HintView {
+        index,
+        total,
+        bug: hint.bug.clone(),
+        text: hint.text.clone(),
+    }))
+}
+
+#[tauri::command]
+pub async fn submit_flag(
+    labs_dir: String,
+    id: String,
+    flag: String,
+) -> Result<SubmitResult, String> {
+    let (lab, _dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
+    let mut store = progress_store()?;
+    let total = lab.bugs.len();
+    let Some(bug) = progress::match_flag(&lab, &flag) else {
+        return Ok(SubmitResult {
+            ok: false,
+            message: "wrong flag (no bug matches it)".to_string(),
+            bug: None,
+            points: 0,
+            found: store.lab(&lab.id).found.len(),
+            total,
+            lab_complete: false,
+        });
+    };
+    if !store.mark_found(&lab.id, &bug.id, bug.points) {
+        return Ok(SubmitResult {
+            ok: true,
+            message: format!("bug '{}' was already found", bug.id),
+            bug: Some(bug.id.clone()),
+            points: 0,
+            found: store.lab(&lab.id).found.len(),
+            total,
+            lab_complete: store.lab_complete(&lab),
+        });
+    }
+    save_progress(&store)?;
+    let found = store.lab(&lab.id).found.len();
+    Ok(SubmitResult {
+        ok: true,
+        message: format!("correct flag! +{} points", bug.points),
+        bug: Some(bug.id.clone()),
+        points: bug.points,
+        found,
+        total,
+        lab_complete: store.lab_complete(&lab),
+    })
+}
+
+#[tauri::command]
+pub async fn lab_solution(labs_dir: String, id: String, give_up: bool) -> Result<String, String> {
+    let (lab, lab_dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
+    let mut store = progress_store()?;
+    let file = lab_dir.join("solution.md");
+    if !file.is_file() {
+        return Err(format!("no solution.md for lab '{}'", lab.id));
+    }
+    if !store.lab_complete(&lab) && !give_up {
+        let p = store.lab(&lab.id);
+        return Err(format!(
+            "'{}' is not finished ({}/{} bugs found)",
+            lab.name,
+            p.found.len(),
+            lab.bugs.len()
+        ));
+    }
+    store.unlock_solution(&lab.id);
+    save_progress(&store)?;
+    std::fs::read_to_string(&file).map_err(err)
+}
+
+#[tauri::command]
+pub async fn report_template(labs_dir: String, id: String) -> Result<String, String> {
+    let (lab, lab_dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
+    let file = lab_dir.join("report-template.md");
+    if !file.is_file() {
+        return Err(format!("no report-template.md for lab '{}'", lab.id));
+    }
+    std::fs::read_to_string(&file).map_err(err)
+}
+
+// --------------------------------------------------------------- hosts
+
+#[tauri::command]
+pub async fn hosts_status(labs_dir: String) -> Result<HostsStatus, String> {
+    let block_present = hosts::read_hosts()
+        .map(|content| hosts::block_present(&content))
+        .unwrap_or(false);
+    let (routes, warnings) = proxy::routes(Path::new(&labs_dir)).map_err(err)?;
+    Ok(HostsStatus {
+        block_present,
+        routes: routes
+            .into_iter()
+            .map(|r| RouteView {
+                host: r.host,
+                port: r.port,
+                service: r.service,
+                lab_id: r.lab_id,
+            })
+            .collect(),
+        warnings,
+        proxy_running: proxy::proxy_running().await.unwrap_or(false),
+    })
+}
+
+#[tauri::command]
+pub async fn hosts_add(labs_dir: String) -> Result<String, String> {
+    let dir = PathBuf::from(&labs_dir);
+    let (routes, _warnings) = proxy::routes(&dir).map_err(err)?;
+    if routes.is_empty() {
+        return Err("no routable hostnames found".to_string());
+    }
+    let hostnames: Vec<String> = routes.iter().map(|r| r.host.clone()).collect();
+    let block = hosts::render_block(&hostnames);
+    let current = hosts::read_hosts().map_err(err)?;
+    let updated = hosts::apply_block(&current, &block);
+
+    docker::engine_version().await.map_err(err)?;
+    if updated != current {
+        // Blocking: the UAC prompt may wait for the user.
+        tokio::task::spawn_blocking(move || hosts::write_hosts(&updated))
+            .await
+            .map_err(err)?
+            .map_err(err)?;
+    }
+
+    let caddyfile = proxy::write_caddyfile(&dir, &routes).map_err(err)?;
+    docker::compose_up(&proxy::proxy_compose(&dir), proxy::PROXY_PROJECT, false).map_err(err)?;
+    Ok(format!(
+        "{} hostname(s) routed via {}",
+        routes.len(),
+        caddyfile.display()
+    ))
+}
+
+#[tauri::command]
+pub async fn hosts_remove(labs_dir: String) -> Result<String, String> {
+    let dir = PathBuf::from(&labs_dir);
+    let current = hosts::read_hosts().map_err(err)?;
+    let updated = hosts::remove_block(&current);
+    let mut message = "no BountyLab hosts entries".to_string();
+    if updated != current {
+        tokio::task::spawn_blocking(move || hosts::write_hosts(&updated))
+            .await
+            .map_err(err)?
+            .map_err(err)?;
+        message = "hosts entries removed".to_string();
+    }
+    if docker::engine_version().await.is_ok() {
+        let proxy_compose = proxy::proxy_compose(&dir);
+        if proxy_compose.is_file() {
+            docker::compose_down(&proxy_compose, proxy::PROXY_PROJECT, false).map_err(err)?;
+            message.push_str(", proxy stopped");
+        }
+    }
+    Ok(message)
+}
+
+// -------------------------------------------------------------- update
+
+#[tauri::command]
+pub async fn update_labs(app: AppHandle, labs_dir: String) -> Result<UpdateView, String> {
+    emit(&app, "update", "downloading the signed lab index");
+    let report = update::fetch_update(update::DEFAULT_INDEX_URL, Path::new(&labs_dir), false)
+        .await
+        .map_err(err)?;
+    emit(
+        &app,
+        "update",
+        &format!("{} lab(s) updated", report.updated.len()),
+    );
+    Ok(UpdateView {
+        updated: report.updated,
+        unchanged: report.unchanged,
+    })
+}
