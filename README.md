@@ -66,20 +66,21 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 
 ## Quick start
 
-**Prerequisites:** [Git](https://git-scm.com/), [Rust](https://rustup.rs/) (stable — MSVC toolchain on Windows). Docker is required from Phase 2 onwards.
+**Prerequisites:** [Git](https://git-scm.com/), [Rust](https://rustup.rs/) (stable — MSVC toolchain on Windows) and Docker Desktop to run the labs.
 
 ```powershell
 git clone https://github.com/jojin1709/bountylab.git
 cd bountylab\launcher
-cargo test --workspace                          # 16 tests
+cargo test --workspace                          # 56 tests
 cargo run -p bountylab-cli -- list              # scan labs/ and print the table
 ```
 
 ```text
-ID     NAME       CATEGORY  DIFFICULTY  BUGS  POINTS
-alpha  Alpha Lab  web       easy        1     100
+ID       NAME       CATEGORY  DIFFICULTY  BUGS  POINTS
+hello    Hello Lab  web       easy        0/1   10
+paynest  PayNest    fintech   medium      0/4   1700
 
-1 lab(s), 100 total points
+2 lab(s), 1710 total points, 0 earned
 ```
 
 ---
@@ -140,11 +141,12 @@ flowchart LR
 
 | Crate / folder | Responsibility |
 | --- | --- |
-| [`launcher/core`](launcher/core) | `lab.yml` data model, validation rules, folder loader, errors (`thiserror`). |
-| [`launcher/cli`](launcher/cli) | `bountylab` binary (`clap` + `colored`): `list` today, Docker commands next. |
-| `launcher/app` | Tauri 2 + Svelte 5 desktop UI (Phase 7). |
+| [`launcher/core`](launcher/core) | `lab.yml` data model, validation rules, folder loader, compose sandbox policy, Docker control, updates, progress (`thiserror`). |
+| [`launcher/cli`](launcher/cli) | `bountylab` binary (`clap` + `colored`): every command from the table above. |
+| `launcher/app` | Tauri 2 + Svelte 5 desktop UI (same core, async commands + progress events). |
+| [`site/`](site) | Static SvelteKit website deployed to GitHub Pages. |
 | [`labs/`](labs) | One folder per lab: `lab.yml`, compose file, scope README, hints, locked solution, report template. |
-| [`docs/`](docs) | Lab format contract and authoring guides. |
+| [`docs/`](docs) | Lab format contract, lab authoring, publishing and the security review. |
 
 ---
 
@@ -165,5 +167,5 @@ BountyLab's launcher is **MIT** — see [LICENSE](LICENSE). Lab content is for *
 - [LICENSE](LICENSE) · [AGENTS.md](AGENTS.md) (roadmap & rules) · [docs/lab-format.md](docs/lab-format.md) · [Security policy](https://github.com/jojin1709/bountylab/security/policy)
 
 <p align="center">
-  <sub>Developed by <strong>JOJIN JOHN</strong> · <a href="mailto:jojinn1709@gmail.com">jojinn1709@gmail.com</a> · All companies and programs in labs are fictional. Not affiliated with HackerOne, Bugcrowd, Sony, or Microsoft.</sub>
+  <sub>Developed by <strong>JOJIN JOHN</strong> · <a href="mailto:jojinn1709@gmail.com">jojinn1709@gmail.com</a> · All companies and programs in labs are fictional. Not affiliated with any bug bounty platform.</sub>
 </p>
