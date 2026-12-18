@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest an idea for BountyLab
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve?
+      description: Describe the need, not just the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Your idea
+      description: What should happen? Alternatives you considered?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - CLI
+        - Desktop app
+        - Labs
+        - Website / docs
+        - Installer
+        - Other

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Documentation
+    url: https://jojin1709.github.io/bountylab/docs
+    about: Commands, lab format and setup answers before opening an issue.
+  - name: Security report (launcher)
+    url: https://github.com/jojin1709/bountylab/security/advisories/new
+    about: Report launcher vulnerabilities privately. Labs being vulnerable is intentional.

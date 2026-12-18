@@ -1,0 +1,35 @@
+name: New lab
+description: Propose or submit a community lab
+labels: ["lab"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Community labs must set `source: community` and `author: <your-github-handle>`
+        in `lab.yml`, pass the sandbox policy (`bountylab doctor`) and be MIT licensed.
+        When you open the pull request, use the **new lab** PR template checklist.
+  - type: input
+    id: lab-id
+    attributes:
+      label: Lab id
+      placeholder: my-lab
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: The lab
+      description: Fictional company, stack, and the bug classes it teaches.
+    validations:
+      required: true
+  - type: checkboxes
+    id: certify
+    attributes:
+      label: Certification
+      options:
+        - label: No malware, crypto-miners or host-escape payloads
+          required: true
+        - label: No host filesystem mounts and no external network callbacks
+          required: true
+        - label: MIT licensed and fictional content only
+          required: true
