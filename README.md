@@ -71,7 +71,7 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 ```powershell
 git clone https://github.com/jojin1709/bountylab.git
 cd bountylab\launcher
-cargo test --workspace                          # 56 tests
+cargo test --workspace                          # 66 tests
 cargo run -p bountylab-cli -- list              # scan labs/ and print the table
 ```
 
@@ -160,11 +160,26 @@ flowchart LR
 
 ---
 
+## Credits & thanks
+
+Built and maintained by **[JOJIN JOHN](https://github.com/jojin1709)**.
+
+Standing on the shoulders of:
+
+- **Rust** & **Cargo** · **Tauri 2** and **Wry/WebView2** for the desktop shell
+- **Svelte 5 / SvelteKit** and **Vite** for the app and this website
+- **Docker & Compose**, **Caddy** for the hostname proxy
+- **Bollard** (Docker API for Rust), **minisign** for update signing
+- The lab stacks: **Node/Express**, **PostgreSQL**, **nginx**
+- **Geist** & **Geist Mono** fonts, **lucide** icons
+- Everyone who tries the labs and reports what's confusing
+
 ## License & policies
 
 BountyLab's launcher is **MIT** — see [LICENSE](LICENSE). Lab content is for **educational use only**.
 
-- [LICENSE](LICENSE) · [DISCLAIMER.md](DISCLAIMER.md) (no warranty, no liability) · [AGENTS.md](AGENTS.md) (roadmap & rules) · [docs/lab-format.md](docs/lab-format.md) · [Security policy](https://github.com/jojin1709/bountylab/security/policy)
+- [LICENSE](LICENSE) · [DISCLAIMER.md](DISCLAIMER.md) (no warranty, no liability) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SUPPORT.md](SUPPORT.md) · [CHANGELOG.md](CHANGELOG.md)
+- [AGENTS.md](AGENTS.md) (roadmap & build rules) · [CONTRIBUTING.md](CONTRIBUTING.md) · [docs/lab-format.md](docs/lab-format.md) · [docs/writing-a-lab.md](docs/writing-a-lab.md)
 
 <p align="center">
   <sub>Developed by <strong>JOJIN JOHN</strong> · <a href="mailto:jojinn1709@gmail.com">jojinn1709@gmail.com</a> · All companies and programs in labs are fictional. Not affiliated with any bug bounty platform.</sub>
