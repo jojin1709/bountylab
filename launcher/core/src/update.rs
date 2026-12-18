@@ -209,10 +209,20 @@ pub fn extract_tar_gz(bytes: &[u8], dest: &Path) -> Result<(), LabError> {
     for entry in entries {
         let mut entry = entry.map_err(archive_err)?;
         let path = entry.path().map_err(archive_err)?.into_owned();
-        let Some(out) = safe_join(dest, &path) else {
-            return Err(LabError::ArchiveInvalid {
-                detail: format!("refusing archive entry {path:?} (path escapes the lab folder)"),
-            });
+        let out = match safe_join(dest, &path) {
+            Some(out) => out,
+            // `tar -C dir .` starts with a `./` root entry: harmless, skip.
+            None if path.components().all(|c| matches!(c, Component::CurDir)) => {
+                std::fs::create_dir_all(dest).map_err(archive_err)?;
+                continue;
+            }
+            None => {
+                return Err(LabError::ArchiveInvalid {
+                    detail: format!(
+                        "refusing archive entry {path:?} (path escapes the lab folder)"
+                    ),
+                });
+            }
         };
         let kind = entry.header().entry_type();
         if kind.is_dir() {
@@ -320,6 +330,30 @@ mod tests {
             "console.log(1)\n"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn accepts_the_root_entry_of_dot_archives() {
+        let dir = std::env::temp_dir().join(format!("bountylab-root-{}", std::process::id()));
+        let src = std::env::temp_dir().join(format!("bountylab-root-src-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&src);
+        std::fs::create_dir_all(&src).unwrap();
+        std::fs::write(src.join("lab.yml"), b"id: t\n").unwrap();
+
+        // Mirror `tar -C labs/<id> .`: a "./" root entry plus "./file".
+        let mut builder = tar::Builder::new(Vec::new());
+        builder.append_dir("./", &src).unwrap();
+        builder.append_dir_all("./", &src).unwrap();
+        let tar = builder.into_inner().unwrap();
+        let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        std::io::Write::write_all(&mut encoder, &tar).unwrap();
+        let bytes = encoder.finish().unwrap();
+
+        extract_tar_gz(&bytes, &dir).expect("dot archives extract");
+        assert!(dir.join("lab.yml").is_file());
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::remove_dir_all(&src);
     }
 
     #[test]
