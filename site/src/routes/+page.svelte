@@ -6,116 +6,113 @@
   <title>BountyLab — practice bug bounties locally</title>
   <meta
     name="description"
-    content="BountyLab runs realistic, intentionally vulnerable fake bug bounty programs on your own machine in Docker."
+    content="Free, open-source desktop app and CLI that runs realistic, intentionally vulnerable fake bug bounty programs locally in Docker."
   />
 </svelte:head>
 
 <section class="hero">
-  <div class="wrap">
-    <span class="chip">open-source · local-first · Docker</span>
-    <h1>Practice bug bounties<br /><span class="accent">without the internet.</span></h1>
+  <div class="hero-copy">
+    <p class="eyebrow">Fake programs. Real practice.</p>
+    <h1>Practice bug bounties <span class="accent">without the internet.</span></h1>
     <p class="lead">
       BountyLab runs realistic, intentionally vulnerable fake bug bounty programs on your own
       machine. Each lab is a fictional company with a scope page, a vulnerable web app and API,
       test accounts, hints, flags and a writeup. Everything binds <code>127.0.0.1</code> only.
     </p>
-    <div class="cta">
-      <a class="btn btn-primary" href="{base}/labs">Browse labs</a>
-      <a class="btn" href="{base}/download">Get started</a>
+    <div class="btn-row">
+      <a class="btn btn-dark" href="{base}/labs">Browse labs<span class="pip"></span></a>
+      <a class="btn btn-light" href="{base}/download">Get BountyLab</a>
+    </div>
+  </div>
+  <div class="hero-art">
+    <div class="hero-term">
+      <div class="hero-term-top"><span class="dot"></span><span class="dot"></span><span class="dot"></span>&nbsp; bountylab</div>
+      <div class="hero-term-body"><span class="prompt">~ $</span> bountylab list
+ID       NAME       CATEGORY  DIFFICULTY  BUGS  POINTS
+hello    Hello Lab  web       easy        0/1   10
+paynest  PayNest    fintech   medium      0/4   1700
+
+<span class="prompt">~ $</span> bountylab start paynest
+[ok] starting 'PayNest' (first run may pull images)…
+<span class="ok">[ok] 'PayNest' is running</span>
+  http://127.0.0.1:18081
+  http://127.0.0.1:18082
+
+<span class="prompt">~ $</span> bountylab hint paynest
+[ok] hint 1 of 4 for 'PayNest'
+  Invoice ids are sequential…</div>
     </div>
   </div>
 </section>
 
-<section class="wrap features">
-  <div class="card feature">
-    <h3>Realistic programs</h3>
-    <p class="muted">
-      Scope pages, severity tables, test accounts and subtle, chainable bugs (IDOR, JWT confusion,
-      race conditions, account takeover) built from scratch.
-    </p>
-  </div>
-  <div class="card feature">
-    <h3>Learn by doing</h3>
-    <p class="muted">
-      Hints revealed one at a time, SHA-256 verified flags, points and progress tracking, and a
-      writeup that unlocks when you finish.
-    </p>
-  </div>
-  <div class="card feature">
-    <h3>Safe by design</h3>
-    <p class="muted">
-      Every port is forced to loopback. The launcher refuses compose files that publish on
-      <code>0.0.0.0</code> and never runs arbitrary shell from lab files.
-    </p>
+<section class="interlude dark">
+  <div class="moon">
+    <div>
+      <h2>Scope pages, hints, flags, writeups. Just like the real thing.</h2>
+      <small class="mono">© BountyLab · fictional companies only</small>
+    </div>
   </div>
 </section>
 
-<section class="wrap quickstart">
-  <h2>Quick start</h2>
-  <pre><code>git clone https://github.com/jojin1709/bountylab
-cd bountylab
-cd launcher && cargo build --release
-
-./target/release/bountylab doctor     # check Docker + ports
-./target/release/bountylab list       # see the labs
-./target/release/bountylab start paynest
-./target/release/bountylab info paynest</code></pre>
-  <p class="muted">
-    Open the printed URL in Burp Suite or a browser and start hunting. The desktop app lives in
-    <code>launcher/app</code>.
-  </p>
+<section class="features dark">
+  <div class="wrap">
+    <div class="features-intro">
+      <h2 class="h2">Built like a real program. Safe like a sandbox.</h2>
+      <p class="sub">
+        Every lab is a fake company with a real attack surface: web apps, APIs, databases and
+        subtle, chainable bugs. The launcher keeps it all on loopback.
+      </p>
+    </div>
+    <ol class="feat-list">
+      <li class="feat">
+        <h3>01 · Realistic programs</h3>
+        <p>
+          In/out of scope, rules, severity tables, test accounts, and bugs rebuilt from scratch:
+          IDOR, JWT confusion, race conditions, account takeover chains.
+        </p>
+      </li>
+      <li class="feat">
+        <h3>02 · Learn by doing</h3>
+        <p>
+          Hints revealed one at a time, SHA-256 verified flags, points and progress tracking, and
+          a writeup that unlocks only when you finish (or give up).
+        </p>
+      </li>
+      <li class="feat">
+        <h3>03 · Your real toolchain</h3>
+        <p>
+          Labs run in Docker, so you practice with Burp Suite or curl exactly like on a live
+          engagement. Hostnames like paynest.bountylab.local are routed for you.
+        </p>
+      </li>
+      <li class="feat">
+        <h3>04 · Safe by construction</h3>
+        <p>
+          Ports are forced to 127.0.0.1, compose files are sandbox-checked, and lab.yml may never
+          contain a plain flag. Nothing leaves your machine.
+        </p>
+      </li>
+    </ol>
+  </div>
 </section>
 
-<style>
-  .hero {
-    padding: 72px 0 40px;
-    text-align: center;
-  }
-  .hero h1 {
-    font-size: clamp(36px, 6vw, 56px);
-    line-height: 1.08;
-    margin: 18px auto 16px;
-    max-width: 720px;
-    font-weight: 700;
-  }
-  .accent {
-    color: var(--accent);
-  }
-  .lead {
-    max-width: 640px;
-    margin: 0 auto;
-    color: var(--text-2);
-    font-size: 16px;
-  }
-  .cta {
-    display: flex;
-    gap: 10px;
-    justify-content: center;
-    margin-top: 26px;
-  }
-  .features {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-    gap: 14px;
-    padding-top: 20px;
-  }
-  .feature {
-    padding: 20px;
-  }
-  .feature h3 {
-    margin: 0 0 6px;
-    font-size: 15px;
-  }
-  .feature p {
-    margin: 0;
-    font-size: 13.5px;
-  }
-  .quickstart {
-    padding-top: 40px;
-    max-width: 760px;
-  }
-  .quickstart h2 {
-    font-size: 20px;
-    margin: 0 0 12px;
-  }
-</style>
+<section class="page">
+  <div class="wrap">
+    <h2 class="h2">Run it in a minute.</h2>
+    <p class="sub">Clone, build, start a lab. Docker Desktop is the only real requirement.</p>
+    <div class="term">
+      <div class="term-top">PowerShell</div>
+      <pre><span class="comment"># build the CLI</span>
+git clone https://github.com/jojin1709/bountylab
+cd bountylab\launcher
+cargo build --release
+
+<span class="comment"># check everything, then start a lab</span>
+.\target\release\bountylab doctor
+.\target\release\bountylab start paynest
+
+<span class="comment"># hunt at http://127.0.0.1:18081 with Burp, then</span>
+.\target\release\bountylab submit paynest "FLAG&#123;...&#125;"</pre>
+    </div>
+  </div>
+</section>

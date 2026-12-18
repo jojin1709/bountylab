@@ -1,38 +1,50 @@
 <script lang="ts">
   import '../app.css';
   import { base } from '$app/paths';
+  import { page } from '$app/state';
   import type { Snippet } from 'svelte';
 
   let { children }: { children: Snippet } = $props();
 
   const nav = [
     { href: '/', label: 'Home' },
-    { href: '/labs', label: 'Labs' },
+    { href: '/labs', label: 'Labs', dot: true },
     { href: '/docs', label: 'Docs' },
     { href: '/download', label: 'Download' }
   ];
 
-  let path = $derived(typeof window !== 'undefined' ? window.location.pathname : '/');
+  const path = $derived(page.url.pathname);
+
+  function active(href: string): boolean {
+    if (href === '/') {
+      return path === `${base}/` || path === base || path === `${base}/labs`;
+    }
+    return path.startsWith(`${base}${href}`);
+  }
+
+  const tickerText =
+    'BountyLab · intentionally vulnerable labs · 127.0.0.1 only · Docker · Rust + Tauri 2 + Svelte 5 · free & open source · ';
 </script>
 
-<header class="site-header">
-  <div class="wrap header-inner">
-    <a class="brand" href="{base}/">
-      <span class="mark">B</span>
+<header class="nav">
+  <div class="nav-row">
+    <a class="nav-brand" href="{base}/">
+      <span class="nav-mark">B</span>
       BountyLab
     </a>
-    <nav>
+    <nav class="nav-links" aria-label="Primary">
       {#each nav as item (item.href)}
-        <a
-          href="{base}{item.href}"
-          class:active={path === `${base}${item.href}` ||
-            (item.href !== '/' && path.startsWith(`${base}${item.href}`))}
-        >
+        <a href="{base}{item.href}" class:active={active(item.href)} class:dot={item.dot}>
           {item.label}
         </a>
       {/each}
-      <a class="github" href="https://github.com/jojin1709/bountylab">GitHub</a>
+      <a href="https://github.com/jojin1709/bountylab">GitHub</a>
     </nav>
+  </div>
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-track">
+      <span>{tickerText}</span><span>{tickerText}</span>
+    </div>
   </div>
 </header>
 
@@ -40,87 +52,25 @@
   {@render children()}
 </main>
 
-<footer class="site-footer">
-  <div class="wrap footer-inner">
-    <span class="muted">BountyLab · MIT-licensed launcher · labs for educational use</span>
-    <span class="muted">All labs run on 127.0.0.1 only.</span>
+<footer class="footer">
+  <div class="wrap">
+    <div class="footer-cta">
+      <h2 class="h2">Start hunting on your own machine.</h2>
+      <a class="btn btn-light" href="{base}/download">Get BountyLab<span class="pip"></span></a>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 BountyLab</span>
+      <nav aria-label="Footer">
+        <a href="{base}/labs">Labs</a>
+        <a href="{base}/docs">Docs</a>
+        <a href="{base}/download">Download</a>
+        <a href="https://github.com/jojin1709/bountylab">GitHub</a>
+      </nav>
+    </div>
+    <div class="footer-credit">
+      Made in India by <strong>JOJIN JOHN</strong>
+      <span class="accent">·</span> fictional companies only
+      <span class="accent">·</span> MIT-licensed launcher, labs for educational use
+    </div>
   </div>
 </footer>
-
-<style>
-  .site-header {
-    position: sticky;
-    top: 0;
-    z-index: 10;
-    background: color-mix(in srgb, var(--bg) 85%, transparent);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border);
-  }
-  .header-inner {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: 56px;
-  }
-  .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 9px;
-    font-weight: 650;
-    font-size: 15px;
-    color: var(--text);
-  }
-  .brand:hover {
-    text-decoration: none;
-  }
-  .mark {
-    width: 26px;
-    height: 26px;
-    border-radius: 7px;
-    background: var(--accent);
-    color: #fff;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
-    font-weight: 700;
-  }
-  nav {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-  nav a {
-    font-size: 13.5px;
-    color: var(--text-2);
-    padding: 6px 12px;
-    border-radius: 8px;
-  }
-  nav a:hover {
-    color: var(--text);
-    background: var(--surface-2);
-    text-decoration: none;
-  }
-  nav a.active {
-    color: var(--accent);
-  }
-  nav a.github {
-    margin-left: 6px;
-    border: 1px solid var(--border);
-  }
-  main {
-    min-height: calc(100vh - 160px);
-  }
-  .site-footer {
-    border-top: 1px solid var(--border);
-    padding: 20px 0;
-    margin-top: 48px;
-  }
-  .footer-inner {
-    display: flex;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-    font-size: 12.5px;
-  }
-</style>
