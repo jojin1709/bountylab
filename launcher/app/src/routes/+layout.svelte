@@ -46,7 +46,7 @@
         <ShieldCheck size={14} />
         Setup check
       </a>
-      <span class="muted version">v0.1.0</span>
+      <span class="muted version">v0.1.1</span>
     </div>
   </aside>
 

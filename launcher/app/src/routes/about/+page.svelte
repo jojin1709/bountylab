@@ -5,7 +5,7 @@
 <header class="page-head">
   <div>
     <h1>About</h1>
-    <p class="muted sub">BountyLab v0.1.0</p>
+    <p class="muted sub">BountyLab v0.1.1</p>
   </div>
 </header>
 
