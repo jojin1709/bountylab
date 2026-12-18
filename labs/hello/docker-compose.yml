@@ -1,0 +1,8 @@
+# SAFETY: ports MUST bind to 127.0.0.1 only — never 0.0.0.0.
+# `bountylab start` refuses any compose file that publishes elsewhere.
+services:
+  hello:
+    image: hashicorp/http-echo:1.0
+    command: ["-listen=:5678", "-text=BountyLab hello lab is running on 127.0.0.1"]
+    ports:
+      - "127.0.0.1:18080:5678"

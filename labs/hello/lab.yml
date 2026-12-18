@@ -1,0 +1,28 @@
+id: hello
+name: Hello Lab
+company: Hello Labs Inc. (fictional)
+category: web
+difficulty: easy
+version: 1
+summary: Minimal smoke-test lab used to verify start, stop and reset end to end.
+
+scope:
+  in:
+    - http://127.0.0.1:18080
+  out:
+    - anything outside 127.0.0.1:18080
+
+hosts:
+  - hello.bountylab.local
+
+bugs:
+  - id: say-hello
+    title: Reach the hello endpoint and read the banner
+    severity: low
+    cwe: CWE-200
+    points: 10
+    # sha256 of the lab's flag (see docs/lab-format.md for the hashing commands)
+    flag_hash: "cc50b0c957156320fa09e496837e09d71122bbf2f9b69a55f9490091f9bccd2d"
+
+hints:
+  - { bug: say-hello, text: "Request http://127.0.0.1:18080 and read what comes back." }

@@ -32,6 +32,14 @@ pub fn find_labs_dir(start: &Path) -> Result<PathBuf, LabError> {
 /// * Labs are returned sorted by id.
 /// * Fails on the first invalid lab or on duplicate lab ids.
 pub fn load_all(labs_dir: &Path) -> Result<Vec<Lab>, LabError> {
+    Ok(load_all_with_dirs(labs_dir)?
+        .into_iter()
+        .map(|(lab, _dir)| lab)
+        .collect())
+}
+
+/// Like [`load_all`], but also returns the folder each lab lives in.
+pub fn load_all_with_dirs(labs_dir: &Path) -> Result<Vec<(Lab, PathBuf)>, LabError> {
     let mut dirs: Vec<PathBuf> = fs::read_dir(labs_dir)
         .map_err(|source| LabError::Read {
             path: labs_dir.to_path_buf(),
@@ -48,7 +56,7 @@ pub fn load_all(labs_dir: &Path) -> Result<Vec<Lab>, LabError> {
         .collect();
     dirs.sort();
 
-    let mut labs: Vec<Lab> = Vec::new();
+    let mut labs: Vec<(Lab, PathBuf)> = Vec::new();
     let mut seen: Vec<(String, PathBuf)> = Vec::new();
     for dir in dirs {
         let path = dir.join("lab.yml");
@@ -61,10 +69,21 @@ pub fn load_all(labs_dir: &Path) -> Result<Vec<Lab>, LabError> {
             });
         }
         seen.push((lab.id.clone(), path));
-        labs.push(lab);
+        labs.push((lab, dir));
     }
-    labs.sort_by(|a, b| a.id.cmp(&b.id));
+    labs.sort_by(|a, b| a.0.id.cmp(&b.0.id));
     Ok(labs)
+}
+
+/// Loads one lab by id, returning the lab and its folder.
+pub fn find_lab(labs_dir: &Path, id: &str) -> Result<(Lab, PathBuf), LabError> {
+    load_all_with_dirs(labs_dir)?
+        .into_iter()
+        .find(|(lab, _dir)| lab.id == id)
+        .ok_or_else(|| LabError::LabNotFound {
+            id: id.to_string(),
+            dir: labs_dir.to_path_buf(),
+        })
 }
 
 /// Parses and validates a single `lab.yml` file.

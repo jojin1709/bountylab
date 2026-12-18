@@ -34,6 +34,37 @@ pub enum LabError {
         path: PathBuf,
         other: PathBuf,
     },
+
+    /// A lab with this id does not exist in the labs folder.
+    #[error("lab '{id}' not found in {dir}")]
+    LabNotFound { id: String, dir: PathBuf },
+
+    /// The lab has no `docker-compose.yml`.
+    #[error("compose file not found: {path}")]
+    ComposeFileNotFound { path: PathBuf },
+
+    /// The compose file could not be parsed (refused, fail closed).
+    #[error("failed to parse compose file {path}: {source}")]
+    ComposeParse {
+        path: PathBuf,
+        source: serde_yaml::Error,
+    },
+
+    /// The compose file publishes ports outside `127.0.0.1`.
+    #[error("refusing to start {path}: unsafe port bindings:\n  - {problems}")]
+    UnsafePorts { path: PathBuf, problems: String },
+
+    /// The Docker engine is unreachable.
+    #[error("Docker is not available: {0}")]
+    DockerUnavailable(String),
+
+    /// A `docker compose` invocation failed.
+    #[error("docker compose failed (exit {code}): {stderr}")]
+    ComposeFailed { code: i32, stderr: String },
+
+    /// A `docker compose` invocation could not be launched at all.
+    #[error("could not run docker compose: {0}")]
+    ComposeLaunch(std::io::Error),
 }
 
 impl LabError {
