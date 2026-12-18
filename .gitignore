@@ -1,0 +1,23 @@
+# Rust
+/target
+**/*.rs.bk
+
+# Node / pnpm
+node_modules/
+.pnpm-store/
+/dist
+/.svelte-kit
+/build
+
+# Tauri (Phase 7)
+launcher/app/src-tauri/target/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Env
+.env
+.env.*
