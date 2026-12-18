@@ -4,10 +4,12 @@ pub mod compose;
 pub mod docker;
 pub mod error;
 pub mod hosts;
+pub mod index;
 pub mod lab;
 pub mod loader;
 pub mod progress;
 pub mod proxy;
+pub mod update;
 
 pub use error::LabError;
 pub use lab::{Account, Bug, Difficulty, Hint, Lab, Scope, Severity};

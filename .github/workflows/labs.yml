@@ -1,0 +1,143 @@
+name: publish labs
+
+# Builds every lab's images, pushes them to GHCR, packages the lab sources,
+# generates the signed index.json and publishes everything as the rolling
+# "labs-latest" release. `bountylab update` then only downloads what changed.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "labs/**"
+      - ".github/workflows/labs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+concurrency:
+  group: labs-publish
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  OWNER: jojin1709
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Discover labs
+        id: discover
+        run: |
+          set -euo pipefail
+          labs=""
+          for dir in labs/*/; do
+            id="$(basename "$dir")"
+            case "$id" in _*|.*) continue ;; esac
+            [ -f "$dir/lab.yml" ] || continue
+            labs="$labs $id"
+          done
+          labs="${labs# }"
+          echo "labs=$labs" >> "$GITHUB_OUTPUT"
+          echo "found labs: $labs"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push lab images
+        run: |
+          set -euo pipefail
+          mkdir -p dist/images
+          : > dist/images/digests.txt
+          for id in ${{ steps.discover.outputs.labs }}; do
+            file="labs/$id/docker-compose.yml"
+            [ -f "$file" ] || continue
+            project="bountylab-$id"
+            docker compose -f "$file" -p "$project" build
+            services="$(docker compose -f "$file" -p "$project" config --format json \
+              | jq -r '.services | to_entries[] | select(.value.build) | .key')"
+            for svc in $services; do
+              src="$project-$svc"
+              dst="$REGISTRY/$OWNER/bountylab-$id-$svc"
+              docker tag "$src" "$dst:latest"
+              docker push "$dst:latest"
+              digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$dst:latest")"
+              echo "$id $svc $digest" >> dist/images/digests.txt
+            done
+          done
+          cat dist/images/digests.txt
+
+      - name: Package lab archives
+        run: |
+          set -euo pipefail
+          : > dist/versions.txt
+          for id in ${{ steps.discover.outputs.labs }}; do
+            version="$(grep -E '^version:' "labs/$id/lab.yml" | head -n1 | awk '{print $2}')"
+            tar -czf "dist/$id-$version.tar.gz" -C "labs/$id" .
+            echo "$id $version" >> dist/versions.txt
+          done
+          cat dist/versions.txt
+
+      - name: Generate index.json
+        run: |
+          set -euo pipefail
+          REPO="${{ github.repository }}"
+          entries="[]"
+          while read -r id version; do
+            archive="dist/$id-$version.tar.gz"
+            sha="$(sha256sum "$archive" | cut -d' ' -f1)"
+            url="https://github.com/$REPO/releases/download/labs-latest/$id-$version.tar.gz"
+            name="$(grep -E '^name:' "labs/$id/lab.yml" | head -n1 | sed 's/^name:[[:space:]]*//')"
+            images="{}"
+            if grep -q "^$id " dist/images/digests.txt; then
+              images="$(grep "^$id " dist/images/digests.txt \
+                | awk '{print $2" "$3}' \
+                | jq -R -s 'split("\n") | map(select(length > 0) | split(" ")) | map({(.[0]): .[1]}) | add // {}')"
+            fi
+            entries="$(jq --arg id "$id" --arg name "$name" --argjson version "$version" \
+              --arg url "$url" --arg sha "$sha" --argjson images "$images" \
+              '. + [{id: $id, name: $name, version: $version, archive_url: $url, archive_sha256: $sha, images: $images}]' <<< "$entries")"
+          done < dist/versions.txt
+          jq -n --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson labs "$entries" \
+            '{version: 1, generated_at: $at, labs: $labs}' > dist/index.json
+          cat dist/index.json
+
+      - name: Install minisign
+        run: |
+          set -euo pipefail
+          curl -sSL -o minisign.tar.gz \
+            https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-linux.tar.gz
+          tar xzf minisign.tar.gz
+          sudo install -m 755 minisign-2.0.1-linux/x86_64/minisign /usr/local/bin/minisign
+          minisign -v
+
+      - name: Sign index.json
+        env:
+          MINISIGN_SECRET_KEY: ${{ secrets.MINISIGN_SECRET_KEY }}
+        run: |
+          set -euo pipefail
+          printf '%s\n' "$MINISIGN_SECRET_KEY" > minisign.key
+          chmod 600 minisign.key
+          minisign -S -l -s minisign.key -m dist/index.json
+          rm -f minisign.key
+          ls -l dist
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: labs-latest
+          name: Lab updates
+          body: Signed lab index and archives, generated by the publish workflow.
+          make_latest: true
+          files: |
+            dist/index.json
+            dist/index.json.minisig
+            dist/*.tar.gz

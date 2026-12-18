@@ -6,7 +6,7 @@ use colored::Colorize;
 use launcher_core::docker::{self, LabState};
 use launcher_core::{
     Lab, LabError, compose, find_lab, find_labs_dir, hosts, load_all, load_all_with_dirs, progress,
-    proxy,
+    proxy, update,
 };
 
 #[derive(Parser)]
@@ -64,6 +64,15 @@ enum Command {
         #[arg(long)]
         yes: bool,
     },
+    /// Download new or updated labs from the signed index
+    Update {
+        /// Index URL (default: this project's latest GitHub release)
+        #[arg(long)]
+        index_url: Option<String>,
+        /// Re-download labs even when the version is unchanged
+        #[arg(long)]
+        force: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -120,6 +129,9 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Hint { lab } => hint(&labs_dir, &lab)?,
         Command::Submit { lab, flag } => submit(&labs_dir, &lab, &flag)?,
         Command::Solution { lab, give_up, yes } => solution(&labs_dir, &lab, give_up, yes)?,
+        Command::Update { index_url, force } => {
+            update(&labs_dir, index_url.as_deref(), force).await?
+        }
     }
     Ok(())
 }
@@ -860,5 +872,28 @@ fn solution(labs_dir: &Path, id: &str, give_up: bool, yes: bool) -> anyhow::Resu
     store.save_to(&path)?;
     let text = std::fs::read_to_string(&file)?;
     println!("{text}");
+    Ok(())
+}
+
+// ---------------------------------------------------------------- update
+
+async fn update(labs_dir: &Path, index_url: Option<&str>, force: bool) -> anyhow::Result<()> {
+    let url = index_url.unwrap_or(update::DEFAULT_INDEX_URL);
+    println!("{} checking {}", tick(), url.dimmed());
+    let report = update::fetch_update(url, labs_dir, force).await?;
+    if report.updated.is_empty() {
+        println!(
+            "{} everything is up to date ({} lab(s))",
+            tick(),
+            report.unchanged.len()
+        );
+    } else {
+        for id in &report.updated {
+            println!("{} updated {}", tick(), id.bold());
+        }
+        if !report.unchanged.is_empty() {
+            println!("{} unchanged: {}", tick(), report.unchanged.join(", "));
+        }
+    }
     Ok(())
 }

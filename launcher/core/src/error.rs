@@ -92,6 +92,22 @@ pub enum LabError {
     /// Neither `USERPROFILE` nor `HOME` is set.
     #[error("could not find the home directory (USERPROFILE/HOME are both unset)")]
     HomeNotFound,
+
+    /// The lab index is malformed or has an unsupported version.
+    #[error("invalid lab index: {detail}")]
+    IndexParse { detail: String },
+
+    /// The index signature is malformed or does not match.
+    #[error("lab index signature check failed: {detail}")]
+    SignatureInvalid { detail: String },
+
+    /// The index or an archive could not be downloaded.
+    #[error("update download failed: {detail}")]
+    UpdateFetch { detail: String },
+
+    /// A downloaded lab archive is corrupt or unsafe.
+    #[error("invalid lab archive: {detail}")]
+    ArchiveInvalid { detail: String },
 }
 
 impl LabError {
