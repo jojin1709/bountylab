@@ -82,13 +82,19 @@ jobs:
       - name: SHA-256 checksums
         shell: pwsh
         run: |
-          Get-ChildItem artifacts -File | ForEach-Object {
-            $hash = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower()
-            "$hash  $($_.Name)"
-          } | Set-Content artifacts/SHA256SUMS.txt
+          Get-ChildItem artifacts -Recurse -File |
+            Where-Object { $_.Name -ne 'SHA256SUMS.txt' } |
+            ForEach-Object {
+              $hash = (Get-FileHash -Algorithm SHA256 $_.FullName).Hash.ToLower()
+              "$hash  $($_.Name)"
+            } | Set-Content artifacts/SHA256SUMS.txt
           Get-Content artifacts/SHA256SUMS.txt
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: artifacts/*
+          files: |
+            artifacts/bountylab.exe
+            artifacts/**/*.exe
+            artifacts/**/*.msi
+            artifacts/SHA256SUMS.txt
           generate_release_notes: true
