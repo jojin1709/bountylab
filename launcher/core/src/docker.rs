@@ -80,7 +80,11 @@ pub async fn engine_version() -> Result<String, LabError> {
 pub async fn project_containers(project: &str) -> Result<Vec<ContainerInfo>, LabError> {
     let docker = connect()?;
     let mut filters = HashMap::new();
-    filters.insert(PROJECT_LABEL.to_string(), vec![project.to_string()]);
+    // Docker filters by "label", with key=value as the value.
+    filters.insert(
+        "label".to_string(),
+        vec![format!("{PROJECT_LABEL}={project}")],
+    );
     let options = ListContainersOptionsBuilder::default()
         .all(true)
         .filters(&filters)

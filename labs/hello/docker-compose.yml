@@ -13,8 +13,3 @@ services:
     pids_limit: 128
     mem_limit: 128m
     cpus: 0.5
-
-# No outbound internet from the lab.
-networks:
-  default:
-    internal: true

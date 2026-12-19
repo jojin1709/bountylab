@@ -1,7 +1,7 @@
 # Template compose file for a BountyLab lab.
 # SAFETY: ports MUST bind to 127.0.0.1 only — never 0.0.0.0.
-# The launcher refuses to start labs that publish ports on 0.0.0.0,
-# skip the sandbox settings, or allow outbound internet.
+# The launcher refuses to start labs that publish ports on 0.0.0.0 or
+# skip the sandbox settings.
 services:
   web:
     build: ./src
@@ -19,7 +19,11 @@ services:
     mem_limit: 256m
     cpus: 0.5
 
-# No outbound internet from the lab.
-networks:
-  default:
-    internal: true
+  # Services that publish no ports must stay on an internal network:
+  # db:
+  #   image: postgres:16-alpine
+  #   networks: [internal]
+  #
+# networks:
+#   internal:
+#     internal: true

@@ -1,13 +1,16 @@
 const crypto = require('crypto');
 const fs = require('fs');
+const path = require('path');
 const jwt = require('jsonwebtoken');
 
+// Keys live next to this file in the image (see Dockerfile: COPY keys ./keys).
+const KEYS_DIR = process.env.JWT_KEYS_DIR || path.join(__dirname, 'keys');
 const PRIVATE_KEY = fs.readFileSync(
-  process.env.JWT_PRIVATE_KEY_PATH || '/keys/private.pem',
+  process.env.JWT_PRIVATE_KEY_PATH || path.join(KEYS_DIR, 'private.pem'),
   'utf8'
 );
 const PUBLIC_KEY = fs.readFileSync(
-  process.env.JWT_PUBLIC_KEY_PATH || '/keys/public.pem',
+  process.env.JWT_PUBLIC_KEY_PATH || path.join(KEYS_DIR, 'public.pem'),
   'utf8'
 );
 

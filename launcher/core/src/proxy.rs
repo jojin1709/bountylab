@@ -142,7 +142,7 @@ pub fn build_caddyfile(routes: &[Route]) -> String {
     );
     for route in routes {
         out.push_str(&format!(
-            "\n{} {{\n\treverse_proxy host.docker.internal:{}\n}}\n",
+            "\nhttp://{} {{\n\treverse_proxy host.docker.internal:{}\n}}\n",
             route.host, route.port
         ));
     }

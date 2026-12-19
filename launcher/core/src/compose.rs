@@ -304,9 +304,11 @@ fn hardening_problems(file: &ComposeFile) -> Vec<String> {
         }
     }
 
-    // Network isolation: at least one internal network and every
-    // service attached to one, so containers cannot call out to the
-    // internet by default.
+    // Network isolation: a service that publishes nothing must be on an
+    // internal network (no outbound internet). A service that publishes a
+    // loopback port cannot be internal-only: Docker does not publish ports
+    // on internal networks, so it needs a regular bridge (that bridge is
+    // the documented residual egress path).
     if !file.services.is_empty() {
         let internal: Vec<&str> = file
             .networks
@@ -314,30 +316,52 @@ fn hardening_problems(file: &ComposeFile) -> Vec<String> {
             .filter(|(_, config)| config.internal == Some(true))
             .map(|(name, _)| name.as_str())
             .collect();
-        if internal.is_empty() {
-            problems.push(
-                "networks: define an internal network (networks: <name>: internal: true) so lab containers cannot reach the internet"
-                    .to_string(),
-            );
-        }
         for (service, cfg) in &file.services {
             let attached: Vec<String> = match &cfg.networks {
                 Some(networks) => networks.names(),
                 None => vec!["default".to_string()],
             };
-            if !internal.is_empty()
-                && !attached
-                    .iter()
-                    .any(|name| internal.iter().any(|inner| inner == name))
-            {
+            let on_internal = attached
+                .iter()
+                .any(|name| internal.iter().any(|inner| inner == name));
+            let on_regular = attached
+                .iter()
+                .any(|name| !internal.iter().any(|inner| inner == name));
+            let publishes = cfg.ports.iter().any(port_publishes);
+
+            if publishes {
+                if on_internal && !on_regular {
+                    problems.push(format!(
+                        "service '{service}': publishes ports but is only on internal networks (Docker will not publish them)"
+                    ));
+                }
+            } else if !on_internal {
                 problems.push(format!(
-                    "service '{service}': not attached to an internal network (internal: {:?})",
-                    internal
+                    "service '{service}': publishes no ports, so it must be attached to an internal network (no outbound internet)"
                 ));
             }
         }
+        if internal.is_empty()
+            && file
+                .services
+                .values()
+                .any(|cfg| !cfg.ports.iter().any(port_publishes))
+        {
+            problems.push(
+                "networks: define an internal network (networks: <name>: internal: true) for services that publish no ports"
+                    .to_string(),
+            );
+        }
     }
     problems
+}
+
+/// True when a port entry publishes a host port.
+fn port_publishes(spec: &PortSpec) -> bool {
+    match spec {
+        PortSpec::Short(_) => true, // any short entry binds a host port
+        PortSpec::Long { published, .. } => published.is_some(),
+    }
 }
 
 /// True for `C:` / `C:\` style Windows drive prefixes.
@@ -719,10 +743,11 @@ mod tests {
     }
 
     /// A service that satisfies every required sandbox setting, plus
-    /// `extra` lines and an internal default network.
+    /// `extra` lines, attached to a regular network (for published ports)
+    /// and an internal one (for everything else).
     fn hardened(extra: &str) -> String {
         format!(
-            "services:\n  web:\n    security_opt: [\"no-new-privileges:true\"]\n    cap_drop: [ALL]\n    pids_limit: 128\n    mem_limit: 256m\n    cpus: 0.5\n{extra}networks:\n  default:\n    internal: true\n"
+            "services:\n  web:\n    security_opt: [\"no-new-privileges:true\"]\n    cap_drop: [ALL]\n    pids_limit: 128\n    mem_limit: 256m\n    cpus: 0.5\n{extra}    networks: [default, isolated]\nnetworks:\n  default: {{}}\n  isolated:\n    internal: true\n"
         )
     }
 
@@ -790,15 +815,27 @@ mod tests {
 
     #[test]
     fn requires_an_internal_network() {
-        // No internal network at all.
-        let yaml = hardened("").replace("networks:\n  default:\n    internal: true\n", "");
+        // No internal network while a service publishes nothing.
+        let yaml = hardened("")
+            .replace("networks: [default, isolated]", "networks: [default]")
+            .replace("  isolated:\n    internal: true\n", "");
         assert!(!policy(&yaml).is_empty());
         // Internal network exists but the service is not attached to it.
-        let yaml = "services:\n  web:\n    security_opt: [\"no-new-privileges:true\"]\n    cap_drop: [ALL]\n    pids_limit: 128\n    mem_limit: 256m\n    cpus: 0.5\n    networks: [public]\nnetworks:\n  public: {}\n  isolated:\n    internal: true\n";
-        assert!(!policy(yaml).is_empty());
+        let yaml = hardened("").replace("networks: [default, isolated]", "networks: [default]");
+        assert!(!policy(&yaml).is_empty());
         // Attached explicitly.
-        let yaml = "services:\n  web:\n    security_opt: [\"no-new-privileges:true\"]\n    cap_drop: [ALL]\n    pids_limit: 128\n    mem_limit: 256m\n    cpus: 0.5\n    networks: [isolated]\nnetworks:\n  isolated:\n    internal: true\n";
-        assert_eq!(policy(yaml), Vec::<String>::new());
+        let yaml = hardened("").replace("networks: [default, isolated]", "networks: [isolated]");
+        assert_eq!(policy(&yaml), Vec::<String>::new());
+        // A service that publishes a loopback port does not need internal.
+        let yaml = hardened("    ports: [\"127.0.0.1:8080:8080\"]\n")
+            .replace("networks: [default, isolated]", "networks: [default]")
+            .replace("  isolated:\n    internal: true\n", "");
+        assert_eq!(policy(&yaml), Vec::<String>::new());
+        // Publishing on an internal-only network is refused: Docker would
+        // silently drop the port mapping.
+        let yaml = hardened("    ports: [\"127.0.0.1:8080:8080\"]\n")
+            .replace("networks: [default, isolated]", "networks: [isolated]");
+        assert!(!policy(&yaml).is_empty());
     }
 
     #[test]

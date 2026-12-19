@@ -11,6 +11,9 @@ services:
         condition: service_started
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
+    # nginx' master process needs these to chown its cache dirs and
+    # drop to the worker user.
+    cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
     pids_limit: 128
     mem_limit: 128m
     cpus: 0.5
@@ -19,6 +22,7 @@ services:
     build: ./src/api
     ports:
       - "127.0.0.1:18082:3000"
+    networks: [default, internal]
     environment:
       DATABASE_URL: postgres://paynest:paynest-dev-pw@db:5432/paynest
     depends_on:
@@ -37,6 +41,7 @@ services:
 
   db:
     image: postgres:16-alpine
+    networks: [internal]
     environment:
       POSTGRES_USER: paynest
       POSTGRES_PASSWORD: paynest-dev-pw
@@ -51,6 +56,9 @@ services:
       retries: 12
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
+    # Postgres' entrypoint needs these to chown its data dir and drop to
+    # the postgres user; nothing beyond the minimum.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
     pids_limit: 128
     mem_limit: 512m
     cpus: 1.0
@@ -58,7 +66,8 @@ services:
 volumes:
   paynest-db:
 
-# No outbound internet from the lab.
+# The database can reach nothing outside the lab; the web/api services
+# need the regular bridge for their loopback port bindings.
 networks:
-  default:
+  internal:
     internal: true
