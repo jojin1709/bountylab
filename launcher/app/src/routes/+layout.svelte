@@ -5,6 +5,7 @@
   import { BarChart3, Info, Library, Monitor, Settings } from 'lucide-svelte';
   import { api } from '$lib/api';
   import ToastHost from '$lib/components/ToastHost.svelte';
+  import Snow from '$lib/components/Snow.svelte';
   import { installDesktopBehavior } from '$lib/desktop';
   import { initSettings, settings } from '$lib/state.svelte';
 
@@ -38,7 +39,16 @@
 <div class="app">
   <aside class="sidebar">
     <div class="brand">
-      <img class="brand-icon" src="/icon.png" alt="BountyLab" />
+      <span class="brand-icon-wrap">
+        <img class="brand-icon" src="/icon.png" alt="BountyLab" />
+        {#if settings.theme === 'xmas'}
+          <svg class="santa-hat" viewBox="0 0 64 48" aria-hidden="true">
+            <path d="M12 40 C 16 18, 34 6, 50 10 C 56 12, 58 18, 52 22 C 40 28, 26 32, 20 40 Z" fill="#e5484d" />
+            <path d="M12 40 C 10 43, 10 45, 12 46 L 52 46 C 56 45, 57 42, 54 40 Z" fill="#f5f5f7" />
+            <circle cx="52" cy="14" r="7" fill="#f5f5f7" />
+          </svg>
+        {/if}
+      </span>
       <span class="brand-name">BountyLab</span>
     </div>
 
@@ -74,7 +84,7 @@
           <div class="status-sub">127.0.0.1</div>
         </div>
       </div>
-      <span class="version">v0.1.11</span>
+      <span class="version">v0.1.12</span>
     </div>
   </aside>
 
@@ -91,6 +101,9 @@
 </div>
 
 <ToastHost />
+{#if settings.theme === 'xmas'}
+  <Snow />
+{/if}
 
 <style>
   .app {
@@ -119,6 +132,19 @@
   .brand-icon {
     width: 64px;
     height: 64px;
+  }
+  .brand-icon-wrap {
+    position: relative;
+    display: inline-flex;
+  }
+  .santa-hat {
+    position: absolute;
+    width: 44px;
+    height: 33px;
+    top: -14px;
+    right: -12px;
+    transform: rotate(12deg);
+    pointer-events: none;
   }
   .brand-name {
     font-weight: 700;

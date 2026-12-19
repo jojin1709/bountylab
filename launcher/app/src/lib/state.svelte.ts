@@ -1,7 +1,7 @@
 // App-wide reactive state (Svelte 5 runes) + small helpers.
 import { api } from './api';
 
-export type Theme = 'auto' | 'light' | 'dark';
+export type Theme = 'auto' | 'light' | 'dark' | 'xmas';
 
 export const settings = $state({
   labsDir: '',
@@ -34,6 +34,7 @@ export function applyTheme(theme: Theme): void {
   if (theme === 'auto') {
     root.removeAttribute('data-theme');
   } else {
+    // 'light' | 'dark' | 'xmas' (xmas is the dark palette + snow + accents)
     root.setAttribute('data-theme', theme);
   }
   localStorage.setItem('bountylab.theme', theme);

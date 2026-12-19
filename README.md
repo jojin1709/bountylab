@@ -92,6 +92,8 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 | **TokenTavern** | saas | hard | 3: alg=none accepted (CWE-347), `kid` path traversal (CWE-22), `jku` header trust (CWE-347) |
 | **UserFirst** | saas | medium | 3: user-object BOLA (CWE-639), excessive data exposure (CWE-213), mass assignment to admin (CWE-915) |
 
+| **CloudCorp** | saas | hard | 3: OAuth redirect_uri prefix bypass (CWE-601), scope escalation (CWE-269), invoice IDOR (CWE-639) |
+
 More labs arrive through the signed index and community contributions.
 
 More labs arrive through `bountylab update` (the signed index) and community contributions.
@@ -113,6 +115,7 @@ cargo run -p bountylab-cli -- list              # scan labs/ and print the table
 ID           NAME         CATEGORY   DIFFICULTY  BUGS  POINTS
 booknest     BookNest     web        medium      0/3   1200
 chatterbox   ChatterBox   social     hard        0/2   900
+cloudcorp    CloudCorp    saas       hard        0/3   1200
 devwiki      DevWiki      web        medium      0/3   1300
 docdrop      DocDrop      saas       hard        0/3   1200
 hello        Hello Lab    web        easy        0/1   10
@@ -123,7 +126,7 @@ taskhive     TaskHive     saas       hard        0/3   1200
 tokentavern  TokenTavern  saas       hard        0/3   1500
 userfirst    UserFirst    saas       medium      0/3   1200
 
-11 lab(s), 13060 total points, 500 earned
+12 lab(s), 14260 total points, 500 earned
 ```
 
 ---

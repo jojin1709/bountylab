@@ -1,0 +1,47 @@
+id: cloudcorp
+name: CloudCorp
+company: CloudCorp Inc. (fictional)
+category: saas
+difficulty: hard
+version: 1
+summary: Cloud dashboard with its own OAuth provider, an admin bot and a billing API.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18092
+    - http://cloudcorp.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18092 and cloudcorp.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - cloudcorp.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+
+bugs:
+  - id: redirect-uri-prefix
+    title: redirect_uri is validated with startsWith, so the code leaks to any path under /callback
+    severity: critical
+    cwe: CWE-601
+    points: 500
+    flag_hash: "2bb4c160d382c1eb1e3820f06eb8de8b03fa6b1d1ac3065ea25e14c1bfcf63d1"
+  - id: scope-escalation
+    title: The requested scope is granted without validation (scope=admin)
+    severity: critical
+    cwe: CWE-269
+    points: 400
+    flag_hash: "6a64bcbf191b3f108b517d16d0973768a58f938ed0d11fb1367122fc802af92b"
+  - id: invoice-idor
+    title: Invoice detail endpoint has no ownership check
+    severity: high
+    cwe: CWE-639
+    points: 300
+    flag_hash: "f710a9af895369efc6b812337ad653307622db7dc74d96518ec23a52f52af245"
+
+hints:
+  - { bug: redirect-uri-prefix, text: "The check is startsWith('.../callback'). What does a URL like .../callback/../attacker.html resolve to in a browser? Report the authorize URL to the admin bot." }
+  - { bug: scope-escalation, text: "scope is a query parameter and nobody validates it. Ask for scope=admin, then exchange the code and use the token." }
+  - { bug: invoice-idor, text: "Your invoice is id 1. Try id 2 with your own token." }

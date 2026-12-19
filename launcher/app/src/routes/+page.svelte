@@ -67,7 +67,7 @@
 
 <header class="page-head">
   <div>
-    <h1>Library</h1>
+    <h1>Library{#if settings.theme === 'xmas'} <span class="xmas-deco" aria-hidden="true">🎅🛷</span>{/if}</h1>
     <p class="muted sub">Hands-on security labs, scoped and scored like a real program.</p>
   </div>
   <button class="btn btn-pill" onclick={load} disabled={loading}>
@@ -159,6 +159,11 @@
     font-weight: 700;
     letter-spacing: -0.02em;
     margin: 0;
+  }
+  .xmas-deco {
+    font-size: 22px;
+    vertical-align: middle;
+    margin-left: 6px;
   }
   .sub {
     font-size: 14px;

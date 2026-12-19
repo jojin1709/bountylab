@@ -9,6 +9,7 @@
     Globe,
     Moon,
     RefreshCw,
+    Snowflake,
     Sun,
     SunMoon,
     X
@@ -38,7 +39,8 @@
   const themes: { value: Theme; label: string; icon: typeof Sun }[] = [
     { value: 'auto', label: 'System', icon: SunMoon },
     { value: 'light', label: 'Light', icon: Sun },
-    { value: 'dark', label: 'Dark', icon: Moon }
+    { value: 'dark', label: 'Dark', icon: Moon },
+    { value: 'xmas', label: 'Christmas', icon: Snowflake }
   ];
 
   $effect(() => {
