@@ -1,0 +1,50 @@
+# SAFETY: ports MUST bind to 127.0.0.1 only — never 0.0.0.0.
+# `bountylab start` refuses any compose file that publishes elsewhere,
+# or that skips the sandbox settings below.
+services:
+  web:
+    build: ./src
+    ports:
+      - "127.0.0.1:18094:8080"
+    environment:
+      MONGO_URL: mongodb://db:27017
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks: [default, internal]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1.0
+
+  db:
+    image: mongo:7
+    networks: [internal]
+    volumes:
+      - mongonest-db:/data/db
+      - ./src/db/init.js:/docker-entrypoint-initdb.d/init.js:ro
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # mongod's entrypoint needs these to chown its data dir and drop user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+
+volumes:
+  mongonest-db:
+
+networks:
+  internal:
+    internal: true

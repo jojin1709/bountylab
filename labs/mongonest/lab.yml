@@ -1,0 +1,48 @@
+id: mongonest
+name: MongoNest
+company: MongoNest Inc. (fictional)
+category: saas
+difficulty: medium
+version: 1
+summary: Notes service on MongoDB - a login form, a search box and a note viewer.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18094
+    - http://mongonest.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18094 and mongonest.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - mongonest.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+  - { email: bob@test.local, password: "Bob#2026", role: user }
+
+bugs:
+  - id: nosql-login-bypass
+    title: Login passes the raw body into the Mongo query (operator injection)
+    severity: critical
+    cwe: CWE-943
+    points: 500
+    flag_hash: "276e7ace927863e405c2b4ab76f916f43cd3cbd9dd34d0e3e704bfe024c12412"
+  - id: nosql-search-all
+    title: The notes search accepts operators and has no owner filter
+    severity: high
+    cwe: CWE-943
+    points: 400
+    flag_hash: "be2149f36dbd4033aeaa8214288377af583a1c8fb7da113f7ecb7e08c3459405"
+  - id: note-idor
+    title: Note detail endpoint has no ownership check
+    severity: high
+    cwe: CWE-639
+    points: 300
+    flag_hash: "2b0a7cef8f44cd6cbd8cb662f9a75cd71f9a600d296d7f7180b53b0199ce9f8e"
+
+hints:
+  - { bug: nosql-login-bypass, text: "The JSON body is used as the query as-is. What if password is an object like {\"$ne\": null}?" }
+  - { bug: nosql-search-all, text: "Express parses ?title[$ne]=x into an object. What does the server do with it?" }
+  - { bug: note-idor, text: "Your notes are ids 1 and 3. What is id 2?" }

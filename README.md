@@ -94,6 +94,7 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 
 | **CloudCorp** | saas | hard | 3: OAuth redirect_uri prefix bypass (CWE-601), scope escalation (CWE-269), invoice IDOR (CWE-639) |
 | **CouponKart** | ecommerce | medium | 3: negative cart quantity (CWE-840), client-sent checkout price (CWE-602), coupon race (CWE-362) |
+| **MongoNest** | saas | medium | 3: NoSQL login bypass (CWE-943), search operator injection (CWE-943), note IDOR (CWE-639) |
 
 More labs arrive through the signed index and community contributions.
 
@@ -121,6 +122,7 @@ couponkart   CouponKart   ecommerce  medium      0/3   1200
 devwiki      DevWiki      web        medium      0/3   1300
 docdrop      DocDrop      saas       hard        0/3   1200
 hello        Hello Lab    web        easy        0/1   10
+mongonest    MongoNest    saas       medium      0/3   1200
 notelocker   NoteLocker   saas       hard        0/3   1300
 paynest      PayNest      fintech    medium      0/4   1700
 shopkart     ShopKart     ecommerce  hard        1/4   1550
@@ -128,7 +130,7 @@ taskhive     TaskHive     saas       hard        0/3   1200
 tokentavern  TokenTavern  saas       hard        0/3   1500
 userfirst    UserFirst    saas       medium      0/3   1200
 
-13 lab(s), 15460 total points, 500 earned
+14 lab(s), 16660 total points, 500 earned
 ```
 
 ---
