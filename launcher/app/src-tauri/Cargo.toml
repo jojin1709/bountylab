@@ -1,6 +1,6 @@
 [package]
 name = "bountylab-app"
-version = "0.1.8"
+version = "0.1.9"
 description = "BountyLab desktop app (Tauri 2 + Svelte)"
 edition = "2024"
 license = "MIT"
