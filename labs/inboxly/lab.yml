@@ -1,0 +1,33 @@
+id: inboxly
+name: Inboxly
+company: Inboxly Inc. (fictional)
+category: saas
+difficulty: medium
+version: 1
+summary: Password reset flow - the reset link is built from whatever host header you send.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18095
+    - http://inboxly.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18095 and inboxly.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - inboxly.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+
+bugs:
+  - id: host-header-reset-poisoning
+    title: The reset link trusts X-Forwarded-Host, so the admin's token lands on the attacker page
+    severity: critical
+    cwe: CWE-640
+    points: 600
+    flag_hash: "c5fb940f1d9758cf7c072ba431a60482bd37f86522c39de2e5f362d7d7c49132"
+
+hints:
+  - { bug: host-header-reset-poisoning, text: "The reset mail says 'Click here: http://<host>/reset?token=…'. Who decides <host>? Try sending X-Forwarded-Host with a path." }

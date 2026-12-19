@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Inboxly</title>
+    <style>
+      body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; margin: 0; background: #f5f5f7; color: #1d1d1f; }
+      header { background: #fff; border-bottom: 1px solid #e5e5ea; padding: 14px 24px; font-weight: 700; }
+      header span { color: #0071e3; }
+      main { max-width: 720px; margin: 32px auto; padding: 0 16px; }
+      .card { background: #fff; border: 1px solid #e5e5ea; border-radius: 14px; padding: 20px; margin-bottom: 14px; }
+      h2 { font-size: 16px; margin: 0 0 10px; }
+      input { font: inherit; padding: 8px 12px; border: 1px solid #e5e5ea; border-radius: 10px; background: #f5f5f7; width: 60%; margin: 4px 0; }
+      button { font: inherit; padding: 8px 16px; border: 0; border-radius: 10px; background: #0071e3; color: #fff; cursor: pointer; }
+      pre { background: #f5f5f7; border: 1px solid #e5e5ea; border-radius: 10px; padding: 12px; font-size: 12px; overflow: auto; white-space: pre-wrap; }
+      .muted { color: #6e6e73; font-size: 13px; }
+      code { background: #f5f5f7; padding: 2px 6px; border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <header>Inbox<span>ly</span></header>
+    <main>
+      <div class="card">
+        <h2>Sign in</h2>
+        <p class="muted">alice@test.local / Alice#2026</p>
+        <form id="login-form">
+          <input id="email" value="alice@test.local" />
+          <input id="password" type="password" value="Alice#2026" />
+          <button type="submit">Sign in</button>
+        </form>
+        <pre id="login-out" hidden></pre>
+      </div>
+
+      <div class="card">
+        <h2>Forgot your password?</h2>
+        <form id="forgot-form">
+          <input id="forgot-email" value="alice@test.local" />
+          <button type="submit">Send reset link</button>
+        </form>
+        <pre id="forgot-out" hidden></pre>
+      </div>
+
+      <div class="card">
+        <h2>Your mailbox</h2>
+        <button id="mailbox">Load mails</button>
+        <pre id="mailbox-out" hidden></pre>
+      </div>
+
+      <div class="card">
+        <h2>Reset password</h2>
+        <form id="reset-form">
+          <input id="token" placeholder="token" />
+          <input id="new-password" placeholder="new password" />
+          <button type="submit">Reset</button>
+        </form>
+        <pre id="reset-out" hidden></pre>
+      </div>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let token = '';
+      const show = (el, value) => {
+        el.hidden = false;
+        el.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+      };
+      const auth = () => (token ? { Authorization: `Bearer ${token}` } : {});
+
+      $('login-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = await (await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: $('email').value, password: $('password').value })
+        })).json();
+        if (data.token) token = data.token;
+        show($('login-out'), data);
+      });
+
+      $('forgot-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        show($('forgot-out'), await (await fetch('/api/forgot', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: $('forgot-email').value })
+        })).json());
+      });
+
+      $('mailbox').addEventListener('click', async () => {
+        show($('mailbox-out'), await (await fetch('/api/mailbox', { headers: auth() })).json());
+      });
+
+      $('reset-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        show($('reset-out'), await (await fetch('/api/reset', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: $('token').value, password: $('new-password').value })
+        })).json());
+      });
+    </script>
+  </body>
+</html>
