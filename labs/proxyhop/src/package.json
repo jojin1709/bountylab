@@ -1,0 +1,11 @@
+{
+  "name": "proxyhop-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "ProxyHop front proxy + backend (intentionally vulnerable lab)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {}
+}

@@ -1,0 +1,32 @@
+id: proxyhop
+name: ProxyHop
+company: ProxyHop Inc. (fictional)
+category: web
+difficulty: hard
+version: 1
+summary: A naive edge proxy in front of an internal app - the proxy checks, the backend trusts.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18103
+    - http://proxyhop.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18103 and proxyhop.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - proxyhop.bountylab.local
+
+accounts: []
+
+bugs:
+  - id: cl-te-smuggling
+    title: The proxy checks only the first request line, then forwards raw bytes (CL.TE desync)
+    severity: critical
+    cwe: CWE-444
+    points: 600
+    flag_hash: "b8969f4ec5bf331ecc16bf2cdb9300c031c9375eef3949968bf8211dfb4b3e4d"
+
+hints:
+  - { bug: cl-te-smuggling, text: "The proxy blocks /admin by looking at the first line only. Send both Content-Length and Transfer-Encoding: chunked - the backend prefers chunked, so the rest of your body becomes a second request." }
