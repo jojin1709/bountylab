@@ -1,0 +1,31 @@
+# SAFETY: ports MUST bind to 127.0.0.1 only — never 0.0.0.0.
+# `bountylab start` refuses any compose file that publishes elsewhere,
+# or that skips the sandbox settings below.
+services:
+  web:
+    build: ./nginx
+    ports:
+      - "127.0.0.1:18106:80"
+    depends_on:
+      - app
+    networks: [default, internal]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # nginx' master needs these to bind :80 as root and drop to the worker user.
+    cap_add: [CHOWN, DAC_OVERRIDE, NET_BIND_SERVICE, SETGID, SETUID]
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1.0
+
+  app:
+    build: ./app
+    networks: [internal]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 128
+    mem_limit: 128m
+    cpus: 0.5
+
+networks:
+  internal:
+    internal: true

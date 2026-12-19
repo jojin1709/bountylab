@@ -86,6 +86,7 @@
 | **Archiva** | saas | medium | 1: zip-slip into an executed jobs folder (CWE-22) |
 | **ProxyHop** | web | hard | 1: CL.TE request smuggling past the proxy check (CWE-444) |
 | **TakeDown** | web | hard | 1: subdomain takeover of a dangling widget host → admin session theft (CWE-350) |
+| **EdgeFiles** | web | medium | 3: nginx alias traversal (CWE-22), backup autoindex (CWE-548), X-Accel-Redirect abuse (CWE-73) |
 
 More labs arrive through `bountylab update` (the signed index) and community contributions.
 
@@ -113,6 +114,7 @@ couponkart   CouponKart   ecommerce  medium      0/3   1200
 devwiki      DevWiki      web        medium      0/3   1300
 dirvault     DirVault     saas       medium      0/2   900
 docdrop      DocDrop      saas       hard        0/3   1200
+edgefiles    EdgeFiles    web        medium      0/3   1050
 hello        Hello Lab    web        easy        0/1   10
 inboxly      Inboxly      saas       medium      0/1   600
 mailforge    MailForge    saas       hard        0/3   1300
@@ -129,7 +131,7 @@ taskhive     TaskHive     saas       hard        0/3   1200
 tokentavern  TokenTavern  saas       hard        0/3   1500
 userfirst    UserFirst    saas       medium      0/3   1200
 
-24 lab(s), 24010 total points, 500 earned
+25 lab(s), 25060 total points, 500 earned
 ```
 
 ---

@@ -1,0 +1,46 @@
+id: edgefiles
+name: EdgeFiles
+company: EdgeFiles Inc. (fictional)
+category: web
+difficulty: medium
+version: 1
+summary: Static hosting behind nginx - a customer download folder, nightly backups and a private location.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18106
+    - http://edgefiles.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18106 and edgefiles.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - edgefiles.bountylab.local
+
+accounts: []
+
+bugs:
+  - id: nginx-alias-traversal
+    title: The /files location uses alias without a trailing slash (path traversal)
+    severity: high
+    cwe: CWE-22
+    points: 350
+    flag_hash: "86124fc3452710f940d1f30b3f4be1f78a006be63048a78d901cce50d033c4a7"
+  - id: backup-autoindex
+    title: The backup folder is publicly listable
+    severity: medium
+    cwe: CWE-548
+    points: 250
+    flag_hash: "e01dfe196d10bccfa0f594449ba6215a5fc623c2e5f6ee3f6315ddb5c06aabe1"
+  - id: x-accel-internal-bypass
+    title: The app forwards user input into X-Accel-Redirect (internal location abuse)
+    severity: high
+    cwe: CWE-73
+    points: 450
+    flag_hash: "8b21830becb565160bb3c53d6652047f79a643f95892da9083c8c3739755ba2f"
+
+hints:
+  - { bug: nginx-alias-traversal, text: "location /files { alias /app/files/; } - the location has no trailing slash. What does /files../private/foo.txt resolve to?" }
+  - { bug: backup-autoindex, text: "Try /backup/ - autoindex on means you get a directory listing." }
+  - { bug: x-accel-internal-bypass, text: "The /private/ location is internal, but /api/fetch sets X-Accel-Redirect from your input. What file can you ask it for?" }
