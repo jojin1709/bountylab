@@ -142,5 +142,7 @@ export const api = {
   checkAppUpdate: () => invoke<AppUpdate>('check_app_update'),
   setExitBehavior: (labsDir: string, stopLabs: boolean) =>
     invoke<void>('set_exit_behavior', { labsDir, stopLabs }),
-  stopAllLabs: (labsDir: string) => invoke<string>('stop_all_labs', { labsDir })
+  stopAllLabs: (labsDir: string) => invoke<string>('stop_all_labs', { labsDir }),
+  privacyPolicy: () => invoke<string>('privacy_policy'),
+  termsOfUse: () => invoke<string>('terms_of_use')
 };

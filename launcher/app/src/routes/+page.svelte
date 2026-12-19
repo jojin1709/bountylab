@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
-  import { FolderOpen, FlaskConical, RefreshCw, Search } from 'lucide-svelte';
+  import { RefreshCw, Search } from 'lucide-svelte';
   import { api, type LabSummary } from '$lib/api';
   import EmptyState from '$lib/components/EmptyState.svelte';
   import LabCard from '$lib/components/LabCard.svelte';
@@ -27,9 +26,6 @@
             .includes(query.trim().toLowerCase()))
     )
   );
-  const totalFound = $derived(labs.reduce((n, l) => n + l.found, 0));
-  const totalBugs = $derived(labs.reduce((n, l) => n + l.bugs, 0));
-  const totalPoints = $derived(labs.reduce((n, l) => n + l.earned, 0));
 
   async function load() {
     if (!settings.labsDir) return;
@@ -67,20 +63,14 @@
       toast('ok', 'labs folder updated');
     }
   }
-
-  onMount(() => {
-    // nothing: the effect above loads once settings are ready
-  });
 </script>
 
 <header class="page-head">
   <div>
     <h1>Library</h1>
-    <p class="muted sub">
-      {labs.length} lab(s) · {totalFound}/{totalBugs} bugs found · {totalPoints} points earned
-    </p>
+    <p class="muted sub">Practice real bug bounty hunting — locally.</p>
   </div>
-  <button class="btn" onclick={load} disabled={loading}>
+  <button class="btn btn-pill" onclick={load} disabled={loading}>
     <RefreshCw size={14} />
     Refresh
   </button>
@@ -88,12 +78,8 @@
 
 <div class="toolbar">
   <div class="search">
-    <span class="search-icon"><Search size={15} /></span>
-    <input
-      class="input"
-      placeholder="Search labs, companies, categories…"
-      bind:value={query}
-    />
+    <span class="search-icon"><Search size={16} /></span>
+    <input class="input" placeholder="Search labs, companies, categories…" bind:value={query} />
   </div>
   <div class="filters">
     {#each ['all', 'easy', 'medium', 'hard'] as level (level)}
@@ -102,12 +88,13 @@
         class:active={difficulty === level}
         onclick={() => (difficulty = level as typeof difficulty)}
       >
-        {level}
+        {level === 'all' ? 'All' : level}
       </button>
     {/each}
     {#if categories.length > 1}
-      <select class="input category" bind:value={category}>
-        <option value="all">all categories</option>
+      <span class="filter-sep"></span>
+      <select class="input category" bind:value={category} aria-label="Category">
+        <option value="all">All Categories</option>
         {#each categories as c (c)}
           <option value={c}>{c}</option>
         {/each}
@@ -123,11 +110,7 @@
     {/each}
   </div>
 {:else if loadError}
-  <EmptyState
-    icon="folder"
-    title="Could not read the labs folder"
-    text={loadError}
-  >
+  <EmptyState icon="folder" title="Could not read the labs folder" text={loadError}>
     <form class="dir-form" onsubmit={saveDir}>
       <input class="input" bind:value={dirInput} placeholder="Path to the labs folder" />
       <button class="btn btn-primary" type="submit">Use this folder</button>
@@ -145,18 +128,23 @@
     </form>
   </EmptyState>
 {:else if filtered.length === 0}
-  <EmptyState
-    icon="search"
-    title="No labs match"
-    text="Try a different search or filter."
-  />
+  <EmptyState icon="search" title="No labs match" text="Try a different search or filter." />
 {:else}
   <div class="grid">
     {#each filtered as lab (lab.id)}
-      <LabCard {lab} state={states[lab.id] ?? 'unknown'} />
+      <LabCard {lab} labState={states[lab.id] ?? 'unknown'} onchange={load} />
     {/each}
   </div>
 {/if}
+
+<section class="card about-strip">
+  <span class="about-icon">i</span>
+  <div class="about-copy">
+    <h3>About BountyLab</h3>
+    <p class="muted">A free, open-source platform for ethical bug bounty practice.</p>
+  </div>
+  <a class="btn btn-pill" href="/about">Learn More →</a>
+</section>
 
 <style>
   .page-head {
@@ -167,13 +155,13 @@
     margin-bottom: 18px;
   }
   h1 {
-    font-size: 24px;
+    font-size: 30px;
     font-weight: 700;
     letter-spacing: -0.02em;
     margin: 0;
   }
   .sub {
-    font-size: 13px;
+    font-size: 14px;
     margin: 2px 0 0;
   }
   .toolbar {
@@ -198,34 +186,46 @@
     pointer-events: none;
   }
   .search :global(.input) {
-    padding-left: 32px;
+    padding-left: 34px;
+    border-radius: 999px;
   }
   .filters {
     display: flex;
-    gap: 4px;
+    gap: 6px;
     align-items: center;
+    flex-wrap: wrap;
   }
   .filter {
     font: inherit;
     font-size: 12.5px;
     text-transform: capitalize;
-    padding: 6px 12px;
+    padding: 7px 14px;
     border-radius: 999px;
     border: 1px solid var(--border);
     background: var(--surface);
     color: var(--text-2);
     cursor: pointer;
   }
+  .filter:hover {
+    color: var(--text);
+  }
   .filter.active {
     background: var(--accent);
     border-color: var(--accent);
-    color: #fff;
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+  .filter-sep {
+    width: 1px;
+    height: 18px;
+    background: var(--border);
+    margin: 0 4px;
   }
   .category {
     width: auto;
-    margin-left: 6px;
-    padding: 6px 10px;
+    padding: 7px 12px;
     font-size: 12.5px;
+    border-radius: 999px;
   }
   .grid {
     display: grid;
@@ -233,7 +233,7 @@
     gap: 14px;
   }
   .skeleton-card {
-    height: 170px;
+    height: 230px;
     animation: pulse 1.4s infinite ease-in-out;
   }
   @keyframes pulse {
@@ -245,5 +245,37 @@
     display: flex;
     gap: 8px;
     width: min(520px, 80vw);
+  }
+  .about-strip {
+    margin-top: 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 16px 18px;
+  }
+  .about-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-family: Georgia, serif;
+    font-style: italic;
+    flex-shrink: 0;
+  }
+  .about-copy {
+    flex: 1;
+  }
+  .about-copy h3 {
+    margin: 0;
+    font-size: 14px;
+  }
+  .about-copy p {
+    margin: 0;
+    font-size: 13px;
   }
 </style>

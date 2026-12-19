@@ -2,16 +2,24 @@
   import '../app.css';
   import { onMount } from 'svelte';
   import { page } from '$app/state';
-  import { BarChart3, Info, Library, Settings, ShieldCheck } from 'lucide-svelte';
+  import { BarChart3, Info, Library, Monitor, Settings } from 'lucide-svelte';
+  import { api } from '$lib/api';
   import ToastHost from '$lib/components/ToastHost.svelte';
   import { installDesktopBehavior } from '$lib/desktop';
   import { initSettings, settings } from '$lib/state.svelte';
 
   let { children } = $props();
 
+  let dockerReady = $state<boolean | null>(null);
+
   onMount(() => {
     initSettings();
-    return installDesktopBehavior();
+    const cleanup = installDesktopBehavior();
+    api
+      .engineStatus()
+      .then((status) => (dockerReady = status.docker !== null))
+      .catch(() => (dockerReady = false));
+    return cleanup;
   });
 
   const nav = [
@@ -29,26 +37,44 @@
 
 <div class="app">
   <aside class="sidebar">
-    <a class="brand" href="/">
-      <span class="mark">B</span>
-      <span class="brand-text">BountyLab</span>
-    </a>
+    <div class="brand">
+      <img class="brand-icon" src="/icon.png" alt="BountyLab" />
+      <span class="brand-name">BountyLab</span>
+    </div>
 
-    <nav>
+    <nav aria-label="Main">
       {#each nav as item (item.href)}
         <a href={item.href} class:active={isActive(item.href)}>
-          <item.icon size={16} />
+          <item.icon size={17} />
           {item.label}
         </a>
       {/each}
     </nav>
 
     <div class="sidebar-footer">
-      <a href="/setup" class="setup-link" class:active={isActive('/setup')}>
-        <ShieldCheck size={14} />
-        Setup check
-      </a>
-      <span class="muted version">v0.1.7</span>
+      <div class="status">
+        <span
+          class="dot"
+          class:ok={dockerReady === true}
+          class:bad={dockerReady === false}
+        ></span>
+        <div>
+          <div class="status-title">
+            {dockerReady === null ? 'Checking Docker…' : dockerReady ? 'Docker Ready' : 'Docker Offline'}
+          </div>
+          <div class="status-sub">
+            {dockerReady === false ? 'Start Docker Desktop' : 'All systems OK'}
+          </div>
+        </div>
+      </div>
+      <div class="status">
+        <span class="monitor"><Monitor size={16} /></span>
+        <div>
+          <div class="status-title">Local Sandbox</div>
+          <div class="status-sub">127.0.0.1</div>
+        </div>
+      </div>
+      <span class="version">v0.1.8</span>
     </div>
   </aside>
 
@@ -73,54 +99,43 @@
     overflow: hidden;
   }
   .sidebar {
-    width: 220px;
+    width: 232px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    gap: 20px;
-    padding: 20px 14px;
+    gap: 18px;
+    padding: 22px 14px 16px;
     border-right: 1px solid var(--border);
     background: var(--surface);
   }
   .brand {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 10px;
-    padding: 0 8px;
-    color: var(--text);
-    text-decoration: none;
+    gap: 6px;
+    padding: 4px 0 14px;
+    border-bottom: 1px solid var(--border);
   }
-  .brand:hover {
-    text-decoration: none;
+  .brand-icon {
+    width: 64px;
+    height: 64px;
   }
-  .mark {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    background: var(--accent);
-    color: #fff;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
+  .brand-name {
     font-weight: 700;
-    font-size: 15px;
-  }
-  .brand-text {
-    font-weight: 650;
-    font-size: 15px;
+    font-size: 17px;
     letter-spacing: -0.01em;
   }
   nav {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 4px;
   }
   nav a {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 8px 10px;
-    border-radius: var(--radius-sm);
+    gap: 11px;
+    padding: 10px 12px;
+    border-radius: 8px;
     color: var(--text-2);
     font-size: 13.5px;
     font-weight: 500;
@@ -131,34 +146,62 @@
     text-decoration: none;
   }
   nav a.active {
-    background: color-mix(in srgb, var(--accent) 10%, transparent);
-    color: var(--accent);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-weight: 600;
   }
   .sidebar-footer {
     margin-top: auto;
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 0 8px;
+    gap: 14px;
+    padding: 14px 6px 0;
+    border-top: 1px solid var(--border);
   }
-  .setup-link {
+  .status {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--text-2);
+    margin-top: 5px;
+    flex-shrink: 0;
+  }
+  .dot.ok {
+    background: var(--easy);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--easy) 20%, transparent);
+  }
+  .dot.bad {
+    background: var(--hard);
+  }
+  .monitor {
+    color: var(--accent);
+    margin-top: 2px;
+    flex-shrink: 0;
     display: inline-flex;
-    align-items: center;
-    gap: 6px;
+  }
+  .status-title {
     font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .status-sub {
+    font-size: 11.5px;
     color: var(--text-2);
   }
-  .setup-link.active {
-    color: var(--accent);
-  }
   .version {
-    font-size: 11px;
+    font-size: 11.5px;
+    color: var(--text-2);
   }
   .content {
     flex: 1;
     min-width: 0;
     overflow-y: auto;
-    padding: 28px 32px 48px;
+    padding: 26px 30px 48px;
   }
   .loading {
     display: flex;

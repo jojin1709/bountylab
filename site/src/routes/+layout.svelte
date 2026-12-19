@@ -64,12 +64,14 @@
         <a href="{base}/labs">Labs</a>
         <a href="{base}/docs">Docs</a>
         <a href="{base}/download">Download</a>
-        <a href="https://github.com/jojin1709/bountylab/blob/main/DISCLAIMER.md">Disclaimer</a>
+        <a href="{base}/privacy">Privacy</a>
+        <a href="{base}/terms">Terms</a>
         <a href="https://github.com/jojin1709/bountylab">GitHub</a>
       </nav>
     </div>
     <div class="footer-credit">
       Made in India by <strong>JOJIN JOHN</strong>
+      <span class="accent">·</span> <a href="https://www.linkedin.com/in/jojin-john/">LinkedIn</a>
       <span class="accent">·</span> fictional companies only
       <span class="accent">·</span> MIT-licensed launcher, labs for educational use
     </div>

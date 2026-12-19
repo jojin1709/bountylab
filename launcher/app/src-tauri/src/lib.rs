@@ -56,6 +56,8 @@ pub fn run() {
             commands::check_app_update,
             commands::set_exit_behavior,
             commands::stop_all_labs,
+            commands::privacy_policy,
+            commands::terms_of_use,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the BountyLab app");

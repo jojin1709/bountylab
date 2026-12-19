@@ -96,6 +96,23 @@ paynest  PayNest    fintech   medium      0/4   1700
   </div>
 </section>
 
+<section class="page why">
+  <div class="wrap">
+    <p class="eyebrow mono">Why BountyLab exists</p>
+    <h2 class="h2">Practice is expensive and gated. So I made it free and local.</h2>
+    <p class="sub">
+      Real bug bounty workflows are hard to practice: you need a program that lets you in, a
+      target you are allowed to attack, and a safe place to make mistakes. BountyLab is a local
+      sandbox with the same shape as a real program (scope, accounts, hints, flags, reports) so
+      anyone can practice the whole loop on their own machine.
+    </p>
+    <p class="byline mono">
+      JOJIN JOHN · maker ·
+      <a href="https://www.linkedin.com/in/jojin-john/">LinkedIn</a>
+    </p>
+  </div>
+</section>
+
 <section class="page">
   <div class="wrap">
     <h2 class="h2">Run it in a minute.</h2>

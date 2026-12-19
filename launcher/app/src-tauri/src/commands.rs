@@ -654,6 +654,18 @@ pub async fn check_app_update() -> Result<AppUpdate, String> {
     })
 }
 
+/// The privacy policy, embedded at build time (readable offline).
+#[tauri::command]
+pub fn privacy_policy() -> String {
+    include_str!("../../../../PRIVACY.md").to_string()
+}
+
+/// The terms of use, embedded at build time (readable offline).
+#[tauri::command]
+pub fn terms_of_use() -> String {
+    include_str!("../../../../TERMS.md").to_string()
+}
+
 // ---------------------------------------------------------------- setup
 
 /// WSL2 availability and `.wslconfig` limits, for the Setup check screen.

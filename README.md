@@ -44,6 +44,9 @@
 - **Official vs. community** — labs declare `source: official|community`; community labs show the author and a trust warning before they start.
 - **Desktop app + CLI** — a clean, Apple-style Tauri 2 + Svelte 5 UI (light & dark from day one) on top of a fully scriptable Rust CLI.
 
+> Built by **JOJIN JOHN** because real practice is gated and expensive: you need permission, a target and a safe place to make mistakes.
+> Connect on [LinkedIn](https://www.linkedin.com/in/jojin-john/).
+
 ---
 
 ## Status
@@ -194,7 +197,7 @@ Standing on the shoulders of:
 
 BountyLab's launcher is **MIT** — see [LICENSE](LICENSE). Lab content is for **educational use only**.
 
-- [LICENSE](LICENSE) · [DISCLAIMER.md](DISCLAIMER.md) (no warranty, no liability) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SUPPORT.md](SUPPORT.md) · [CHANGELOG.md](CHANGELOG.md)
+- [LICENSE](LICENSE) · [DISCLAIMER.md](DISCLAIMER.md) (no warranty, no liability) · [PRIVACY.md](PRIVACY.md) · [TERMS.md](TERMS.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SUPPORT.md](SUPPORT.md) · [CHANGELOG.md](CHANGELOG.md)
 - [AGENTS.md](AGENTS.md) (roadmap & build rules) · [CONTRIBUTING.md](CONTRIBUTING.md) · [docs/lab-format.md](docs/lab-format.md) · [docs/writing-a-lab.md](docs/writing-a-lab.md)
 
 <p align="center">
