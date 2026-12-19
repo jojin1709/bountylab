@@ -12,6 +12,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1d1d1f?style=flat-square" alt="MIT License"></a>
   <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Rust-stable-000000?style=flat-square&logo=rust&logoColor=white" alt="Rust stable"></a>
   <a href="https://v2.tauri.app/"><img src="https://img.shields.io/badge/Tauri-2-24C8DB?style=flat-square&logo=tauri&logoColor=white" alt="Tauri 2"></a>
+  <a href="https://gitgem.org/github/jojin1709/bountylab"><img src="https://gitgem.org/api/badge/github/jojin1709/bountylab.svg" alt="GitGem"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20first-214fc4?style=flat-square" alt="Platform: Windows first">
   <br>
   <a href="https://github.com/jojin1709/bountylab/stargazers"><img src="https://img.shields.io/github/stars/jojin1709/bountylab?style=social" alt="GitHub stars"></a>
