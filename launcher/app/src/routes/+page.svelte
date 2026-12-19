@@ -68,7 +68,7 @@
 <header class="page-head">
   <div>
     <h1>Library</h1>
-    <p class="muted sub">Practice real bug bounty hunting — locally.</p>
+    <p class="muted sub">Hands-on security labs, scoped and scored like a real program.</p>
   </div>
   <button class="btn btn-pill" onclick={load} disabled={loading}>
     <RefreshCw size={14} />

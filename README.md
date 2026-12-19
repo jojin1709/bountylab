@@ -6,7 +6,7 @@
 
 <p align="center"><em>Practice real bug bounty hunting — locally.</em></p>
 
-<p align="center"><em>A free, open-source desktop app + CLI that runs realistic bug bounty practice labs in Docker: intentionally vulnerable apps, scoped, hinted and scored like HackerOne / Bugcrowd.</em></p>
+<p align="center"><em>A free, open-source desktop app + CLI for bug bounty practice labs: hands-on security labs, scoped and scored like a real program, running locally in Docker.</em></p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1d1d1f?style=flat-square" alt="MIT License"></a>
