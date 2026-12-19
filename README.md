@@ -21,6 +21,14 @@
 <p align="center">Rust + Tauri 2 + Svelte 5 · Docker labs bound to <code>127.0.0.1</code> only · Flags verified by SHA-256 · Fictional companies only</p>
 
 <p align="center">
+  <a href="https://www.youtube.com/watch?v=LcvTwNUdfDI">
+    <img src="https://img.youtube.com/vi/LcvTwNUdfDI/hqdefault.jpg" alt="Watch the BountyLab demo" width="560" />
+  </a>
+  <br />
+  <a href="https://www.youtube.com/watch?v=LcvTwNUdfDI">▶ Watch the demo on YouTube</a>
+</p>
+
+<p align="center">
   <a href="https://jojin1709.github.io/bountylab/">Website</a> ·
   <a href="docs/lab-format.md">Lab format</a> ·
   <a href="docs/writing-a-lab.md">Write a lab</a> ·

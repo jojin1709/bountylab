@@ -115,6 +115,24 @@ paynest  PayNest    fintech   medium      0/4   1700
 
 <section class="page">
   <div class="wrap">
+    <p class="eyebrow mono">Watch</p>
+    <h2 class="h2">See it in action.</h2>
+    <div class="video-frame">
+      <iframe
+        src="https://www.youtube.com/embed/LcvTwNUdfDI?autoplay=1&mute=1&loop=1&playlist=LcvTwNUdfDI&modestbranding=1&rel=0"
+        title="BountyLab demo"
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        allowfullscreen
+      ></iframe>
+    </div>
+    <p class="video-note mono">
+      <a href="https://www.youtube.com/watch?v=LcvTwNUdfDI">Open on YouTube ↗</a>
+    </p>
+  </div>
+</section>
+
+<section class="page">
+  <div class="wrap">
     <h2 class="h2">Run it in a minute.</h2>
     <p class="sub">Clone, build, start a lab. Docker Desktop is the only real requirement.</p>
     <div class="term">
