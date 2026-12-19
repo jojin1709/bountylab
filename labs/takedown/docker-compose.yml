@@ -1,0 +1,42 @@
+# SAFETY: ports MUST bind to 127.0.0.1 only — never 0.0.0.0.
+# `bountylab start` refuses any compose file that publishes elsewhere,
+# or that skips the sandbox settings below.
+#
+# vault = the app that loads the widget (host port 18104)
+# blog  = the abandoned third-party widget host anyone can claim (18105)
+services:
+  vault:
+    build: ./src
+    ports:
+      - "127.0.0.1:18104:8080"
+    environment:
+      ROLE: vault
+      PORT: "8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+
+  blog:
+    build: ./src
+    ports:
+      - "127.0.0.1:18105:8080"
+    environment:
+      ROLE: blog
+      PORT: "8080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1.0

@@ -85,6 +85,7 @@
 | **AuthGate** | saas | hard | 1: OAuth PKCE downgrade + code leak to third-party scripts (CWE-287) |
 | **Archiva** | saas | medium | 1: zip-slip into an executed jobs folder (CWE-22) |
 | **ProxyHop** | web | hard | 1: CL.TE request smuggling past the proxy check (CWE-444) |
+| **TakeDown** | web | hard | 1: subdomain takeover of a dangling widget host → admin session theft (CWE-350) |
 
 More labs arrive through `bountylab update` (the signed index) and community contributions.
 
@@ -123,11 +124,12 @@ proxyhop     ProxyHop     web        hard        0/1   600
 shopkart     ShopKart     ecommerce  hard        1/4   1550
 snippetly    Snippetly    web        medium      0/2   750
 socketchat   SocketChat   social     medium      0/2   800
+takedown     TakeDown     web        hard        0/1   600
 taskhive     TaskHive     saas       hard        0/3   1200
 tokentavern  TokenTavern  saas       hard        0/3   1500
 userfirst    UserFirst    saas       medium      0/3   1200
 
-23 lab(s), 23410 total points, 500 earned
+24 lab(s), 24010 total points, 500 earned
 ```
 
 ---

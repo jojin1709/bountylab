@@ -1,0 +1,36 @@
+id: takedown
+name: TakeDown
+company: TakeDown Inc. (fictional)
+category: web
+difficulty: hard
+version: 1
+summary: A vault app that loads its analytics widget from an abandoned third-party host anyone can claim.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18104
+    - http://127.0.0.1:18105
+    - http://vault.takedown.bountylab.local
+    - http://blog.takedown.bountylab.local
+  out:
+    - anything outside the above
+    - denial of service, social engineering, physical attacks
+    - hacking the bot's browser itself
+
+hosts:
+  - vault.takedown.bountylab.local
+  - blog.takedown.bountylab.local
+
+accounts: []
+
+bugs:
+  - id: subdomain-takeover
+    title: The widget host is unclaimed, so anyone can serve the script that runs in the vault's session
+    severity: critical
+    cwe: CWE-350
+    points: 600
+    flag_hash: "cd98d4f0706e3dced56a791501a03557871f7fbef802b83f1c0a58b910ce8200"
+
+hints:
+  - { bug: subdomain-takeover, text: "The vault loads http://blog:8080/analytics.js. Who controls what that host serves? Claim it, then make the admin open the vault." }
