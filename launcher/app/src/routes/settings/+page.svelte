@@ -18,6 +18,7 @@
     copy,
     errorText,
     setLabsDir,
+    setStopLabsOnExit,
     setTheme,
     settings,
     toast,
@@ -117,6 +118,14 @@
       checkingUpdate = false;
     }
   }
+
+  async function stopAll() {
+    try {
+      toast('ok', await api.stopAllLabs(settings.labsDir));
+    } catch (error) {
+      toast('error', errorText(error));
+    }
+  }
 </script>
 
 <header class="page-head">
@@ -179,6 +188,18 @@
     <p class="muted">Could not read the Docker status.</p>
   {/if}
   <button class="btn" onclick={refresh}><RefreshCw size={13} /> Refresh</button>
+
+  <div class="exit-row">
+    <label class="check-label">
+      <input
+        type="checkbox"
+        checked={settings.stopLabsOnExit}
+        onchange={(e) => setStopLabsOnExit(e.currentTarget.checked)}
+      />
+      Stop running labs when the app quits
+    </label>
+    <button class="btn" onclick={stopAll}>Stop all labs now</button>
+  </div>
 </section>
 
 <section class="card section">
@@ -343,6 +364,29 @@
   .theme-row {
     display: flex;
     gap: 6px;
+  }
+  .exit-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .check-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .check-label input {
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
   }
   .theme {
     font: inherit;

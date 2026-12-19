@@ -1,16 +1,35 @@
 //! BountyLab desktop app entry point.
 
+use std::sync::atomic::Ordering;
+
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
-        // Never linger in the background: closing the window exits the
-        // whole app (and with it the WebView2 processes).
+        .manage(commands::ExitState::default())
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { .. } = event {
-                window.app_handle().exit(0);
+            // Closing the window always quits the app. When the user asked
+            // for it, running labs are stopped first (never left behind).
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let state = window.state::<commands::ExitState>();
+                let stop = state.stop_labs.load(Ordering::SeqCst);
+                let dir = state
+                    .labs_dir
+                    .lock()
+                    .map(|dir| dir.clone())
+                    .unwrap_or_default();
+                if stop && !dir.is_empty() && !state.stopping.swap(true, Ordering::SeqCst) {
+                    api.prevent_close();
+                    let app = window.app_handle().clone();
+                    tauri::async_runtime::spawn(async move {
+                        let _ = commands::stop_every_lab(&dir).await;
+                        app.exit(0);
+                    });
+                } else {
+                    window.app_handle().exit(0);
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -35,6 +54,8 @@ pub fn run() {
             commands::write_wslconfig,
             commands::install_docker,
             commands::check_app_update,
+            commands::set_exit_behavior,
+            commands::stop_all_labs,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the BountyLab app");

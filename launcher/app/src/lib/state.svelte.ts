@@ -6,6 +6,7 @@ export type Theme = 'auto' | 'light' | 'dark';
 export const settings = $state({
   labsDir: '',
   theme: 'auto' as Theme,
+  stopLabsOnExit: true,
   loaded: false
 });
 
@@ -43,6 +44,7 @@ export async function initSettings(): Promise<void> {
   const savedDir = localStorage.getItem('bountylab.labsDir');
   const savedTheme = (localStorage.getItem('bountylab.theme') as Theme | null) ?? 'auto';
   settings.theme = savedTheme;
+  settings.stopLabsOnExit = localStorage.getItem('bountylab.stopLabsOnExit') !== 'false';
   applyTheme(savedTheme);
   try {
     settings.labsDir = savedDir || (await api.defaultLabsDir());
@@ -50,11 +52,20 @@ export async function initSettings(): Promise<void> {
     settings.labsDir = savedDir || '';
   }
   settings.loaded = true;
+  api.setExitBehavior(settings.labsDir, settings.stopLabsOnExit).catch(() => {});
 }
 
 export function setLabsDir(dir: string): void {
   settings.labsDir = dir;
   localStorage.setItem('bountylab.labsDir', dir);
+  api.setExitBehavior(dir, settings.stopLabsOnExit).catch(() => {});
+}
+
+/// Persist and forward the "stop labs when the app quits" preference.
+export function setStopLabsOnExit(value: boolean): void {
+  settings.stopLabsOnExit = value;
+  localStorage.setItem('bountylab.stopLabsOnExit', String(value));
+  api.setExitBehavior(settings.labsDir, value).catch(() => {});
 }
 
 export function setTheme(theme: Theme): void {

@@ -4,6 +4,8 @@
 //! (`lab-progress`) to the frontend.
 
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use launcher_core::{
     Lab, compose, docker, find_lab, find_labs_dir, hosts, load_all, progress, proxy, system, update,
@@ -13,6 +15,47 @@ use tauri::{AppHandle, Emitter, Manager};
 
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
+}
+
+/// What the app should do when its window closes.
+#[derive(Default)]
+pub struct ExitState {
+    /// Stop running labs before quitting.
+    pub stop_labs: AtomicBool,
+    /// Where the labs live (sent by the frontend).
+    pub labs_dir: Mutex<String>,
+    /// Set once the exit sequence has started (prevents recursion).
+    pub stopping: AtomicBool,
+}
+
+/// Remember whether closing the app should stop the running labs.
+#[tauri::command]
+pub fn set_exit_behavior(state: tauri::State<'_, ExitState>, labs_dir: String, stop_labs: bool) {
+    state.stop_labs.store(stop_labs, Ordering::SeqCst);
+    if let Ok(mut dir) = state.labs_dir.lock() {
+        *dir = labs_dir;
+    }
+}
+
+/// Stop every running container of every lab in the folder.
+#[tauri::command]
+pub async fn stop_all_labs(labs_dir: String) -> Result<String, String> {
+    let stopped = stop_every_lab(&labs_dir).await?;
+    Ok(format!("stopped {stopped} container(s)"))
+}
+
+/// Best effort: stops every lab project, ignoring Docker being down.
+pub(crate) async fn stop_every_lab(labs_dir: &str) -> Result<usize, String> {
+    if docker::engine_version().await.is_err() {
+        return Ok(0); // Docker is already down: nothing to stop.
+    }
+    let labs = load_all(Path::new(labs_dir)).map_err(err)?;
+    let mut stopped = 0;
+    for lab in labs {
+        let project = docker::project_name(&lab.id);
+        stopped += docker::stop_project(&project).await.unwrap_or(0);
+    }
+    Ok(stopped)
 }
 
 fn progress_store() -> Result<progress::Progress, String> {
