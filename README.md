@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/logo.svg" width="120" height="120" alt="BountyLab Logo" />
+  <img src="docs/assets/icon.png" width="120" height="120" alt="BountyLab icon" />
 </p>
 
 <h1 align="center">BountyLab</h1>
@@ -40,7 +40,8 @@
 - **Realistic fake programs** — every lab is a fictional company with a scope page (in/out of scope, rules, severity table), a vulnerable web app + API, test accounts, and several subtle, chainable bugs (IDOR, JWT flaws, race conditions, broken password reset, …).
 - **Your real toolchain** — labs run in Docker, so you practice with Burp Suite / curl exactly like on a live HackerOne or Bugcrowd engagement.
 - **Flags, points, hints, writeups** — submit SHA-256-verified flags for points, reveal hints one at a time, and unlock the full solution only after every bug is found (or you confirm you give up).
-- **Safe by construction** — labs bind to `127.0.0.1` only, `lab.yml` may never contain a plain flag (the loader rejects `FLAG{`), and the launcher only talks to the Docker API — never arbitrary shell from lab files.
+- **Safe by construction** — labs bind to `127.0.0.1` only, `lab.yml` may never contain a plain flag (the loader rejects `FLAG{`), and the launcher only talks to the Docker API — never arbitrary shell from lab files. Containers run unprivileged with dropped capabilities, pid/memory/CPU limits and no host mounts.
+- **Official vs. community** — labs declare `source: official|community`; community labs show the author and a trust warning before they start.
 - **Desktop app + CLI** — a clean, Apple-style Tauri 2 + Svelte 5 UI (light & dark from day one) on top of a fully scriptable Rust CLI.
 
 ---
@@ -53,14 +54,26 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 | --- | --- | --- |
 | 0 | Repo setup, toolchain | ✅ done |
 | 1 | Core crate, `lab.yml` format, `bountylab list` | ✅ done |
-| 2 | Docker control (`doctor`, `start`, `stop`, `reset`, `info`) | ✅ code, live test after reboot |
-| 3 | First real lab: **PayNest** (fintech, 4 bugs) | ✅ built, live test after reboot |
-| 4 | `*.bountylab.local` hostnames + Burp helper | ✅ code, live test after reboot |
+| 2 | Docker control (`doctor`, `start`, `stop`, `reset`, `info`) | ✅ done, tested live |
+| 3 | First real lab: **PayNest** (fintech, 4 bugs) | ✅ done, all 4 bugs exploited live |
+| 4 | `*.bountylab.local` hostnames + Burp helper | ✅ done, tested live |
 | 5 | Hints, flag submission, progress & points | ✅ done |
 | 6 | Signed lab updates + GitHub Actions / GHCR | ✅ done |
-| 7 | Desktop app (Tauri 2 + Svelte 5) | ✅ built, live flow after reboot |
+| 7 | Desktop app (Tauri 2 + Svelte 5) | ✅ done |
 | 8 | Website (SvelteKit) | ✅ deployed to GitHub Pages |
-| 9 | Installer, security review, release | ✅ installer + review, release workflow ready |
+| 9 | Installer, security review, release | ✅ done |
+
+---
+
+## Labs
+
+| Lab | Category | Difficulty | Bugs (CWE) |
+| --- | --- | --- | --- |
+| **Hello Lab** | web | easy | 1: information disclosure (CWE-200) |
+| **PayNest** | fintech | medium | 4: IDOR (CWE-639), JWT confusion (CWE-347), transfer race (CWE-362), reset-token IDOR (CWE-639) |
+| **ShopKart** | ecommerce | hard | 4: order IDOR (CWE-639), SSRF (CWE-918), path traversal (CWE-22), prototype pollution (CWE-1321) |
+
+More labs arrive through `bountylab update` (the signed index) and community contributions.
 
 ---
 
@@ -71,16 +84,17 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 ```powershell
 git clone https://github.com/jojin1709/bountylab.git
 cd bountylab\launcher
-cargo test --workspace                          # 66 tests
+cargo test --workspace                          # 67 tests
 cargo run -p bountylab-cli -- list              # scan labs/ and print the table
 ```
 
 ```text
-ID       NAME       CATEGORY  DIFFICULTY  BUGS  POINTS
-hello    Hello Lab  web       easy        0/1   10
-paynest  PayNest    fintech   medium      0/4   1700
+ID        NAME       CATEGORY   DIFFICULTY  BUGS  POINTS
+hello     Hello Lab  web        easy        0/1   10
+paynest   PayNest    fintech    medium      0/4   1700
+shopkart  ShopKart   ecommerce  hard        0/4   1550
 
-2 lab(s), 1710 total points, 0 earned
+3 lab(s), 3260 total points, 0 earned
 ```
 
 ---
@@ -115,6 +129,7 @@ name: PayNest
 company: PayNest Inc. (fictional)
 difficulty: medium          # easy | medium | hard
 hosts: [paynest.bountylab.local]
+source: official            # official | community (community requires author)
 bugs:
   - id: idor-invoices
     title: IDOR on invoice endpoint
@@ -157,6 +172,7 @@ flowchart LR
 3. **No plain flags in `lab.yml`** — only SHA-256 hashes; plain flags live only in the locked `solution.md`.
 4. **No real malware** — vulnerabilities stay inside the lab containers and never damage the host.
 5. Every lab README starts with: *"INTENTIONALLY VULNERABLE. Run locally only. Never expose to the internet."*
+6. **Sandboxed containers** — the launcher refuses any lab that skips `no-new-privileges`, `cap_drop: ALL`, pid/memory/CPU limits, host mounts, host namespaces or an internal network for services without published ports (see [docs/security-review.md](docs/security-review.md)).
 
 ---
 
