@@ -93,6 +93,7 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 | **UserFirst** | saas | medium | 3: user-object BOLA (CWE-639), excessive data exposure (CWE-213), mass assignment to admin (CWE-915) |
 
 | **CloudCorp** | saas | hard | 3: OAuth redirect_uri prefix bypass (CWE-601), scope escalation (CWE-269), invoice IDOR (CWE-639) |
+| **CouponKart** | ecommerce | medium | 3: negative cart quantity (CWE-840), client-sent checkout price (CWE-602), coupon race (CWE-362) |
 
 More labs arrive through the signed index and community contributions.
 
@@ -116,6 +117,7 @@ ID           NAME         CATEGORY   DIFFICULTY  BUGS  POINTS
 booknest     BookNest     web        medium      0/3   1200
 chatterbox   ChatterBox   social     hard        0/2   900
 cloudcorp    CloudCorp    saas       hard        0/3   1200
+couponkart   CouponKart   ecommerce  medium      0/3   1200
 devwiki      DevWiki      web        medium      0/3   1300
 docdrop      DocDrop      saas       hard        0/3   1200
 hello        Hello Lab    web        easy        0/1   10
@@ -126,7 +128,7 @@ taskhive     TaskHive     saas       hard        0/3   1200
 tokentavern  TokenTavern  saas       hard        0/3   1500
 userfirst    UserFirst    saas       medium      0/3   1200
 
-12 lab(s), 14260 total points, 500 earned
+13 lab(s), 15460 total points, 500 earned
 ```
 
 ---

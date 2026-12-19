@@ -1,0 +1,47 @@
+id: couponkart
+name: CouponKart
+company: CouponKart Inc. (fictional)
+category: ecommerce
+difficulty: medium
+version: 1
+summary: Working storefront with a cart, coupons and checkout - trust the client and you lose money.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18093
+    - http://couponkart.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18093 and couponkart.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - couponkart.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+
+bugs:
+  - id: negative-quantity
+    title: The cart accepts negative quantities, so the total goes negative
+    severity: high
+    cwe: CWE-840
+    points: 350
+    flag_hash: "cb9161495349af20916fd6f4c9ff636ca4cf3d24e6f58e9ff956f928d874a4b6"
+  - id: client-price
+    title: Checkout trusts the price sent by the browser
+    severity: critical
+    cwe: CWE-602
+    points: 450
+    flag_hash: "94b0d6fc916e343fc0a671d9143cec56b5a58ca1ef64898c5a37cdf5b0cdef7e"
+  - id: coupon-race
+    title: A single-use coupon can be applied many times with parallel requests
+    severity: high
+    cwe: CWE-362
+    points: 400
+    flag_hash: "4267bac35bcdffb8808d4d912c604bae2e421a983eff68877bea06e4537e7787"
+
+hints:
+  - { bug: negative-quantity, text: "Quantities are numbers. What happens with -10 of a cheap item?" }
+  - { bug: client-price, text: "Look at the checkout form: which fields does the browser send, and which ones does the server recompute?" }
+  - { bug: coupon-race, text: "One coupon, one use. What if ten requests check it at the same time?" }

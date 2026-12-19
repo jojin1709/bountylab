@@ -167,7 +167,7 @@ dependencies = [
 
 [[package]]
 name = "bountylab-cli"
-version = "0.1.9"
+version = "0.1.12"
 dependencies = [
  "anyhow",
  "clap",
@@ -858,7 +858,7 @@ dependencies = [
 
 [[package]]
 name = "launcher-core"
-version = "0.1.9"
+version = "0.1.12"
 dependencies = [
  "bollard",
  "flate2",
