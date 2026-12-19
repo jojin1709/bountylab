@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SocketChat</title>
+    <style>
+      body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; margin: 0; background: #f5f5f7; color: #1d1d1f; }
+      header { background: #fff; border-bottom: 1px solid #e5e5ea; padding: 14px 24px; font-weight: 700; }
+      header span { color: #0071e3; }
+      main { max-width: 760px; margin: 28px auto; padding: 0 16px; }
+      .card { background: #fff; border: 1px solid #e5e5ea; border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+      h2 { font-size: 15px; margin: 0 0 10px; }
+      input, button, select { font: inherit; }
+      input, select { padding: 8px 12px; border: 1px solid #e5e5ea; border-radius: 10px; background: #f5f5f7; }
+      button { padding: 8px 16px; border: 0; border-radius: 10px; background: #0071e3; color: #fff; cursor: pointer; }
+      pre { background: #f5f5f7; border: 1px solid #e5e5ea; border-radius: 10px; padding: 12px; font-size: 12px; overflow: auto; max-height: 320px; white-space: pre-wrap; }
+      .muted { color: #6e6e73; font-size: 13px; }
+      code { background: #f5f5f7; padding: 2px 6px; border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <header>Socket<span>Chat</span></header>
+    <main>
+      <div class="card">
+        <h2>Connection</h2>
+        <p class="muted">Open a socket, then join a channel.</p>
+        <div>
+          <label class="muted">user id</label>
+          <input id="userId" value="1" style="width: 70px" />
+          <button id="identify">Identify</button>
+          <button id="connect">Connect</button>
+        </div>
+        <div style="margin-top: 10px">
+          <label class="muted">channel</label>
+          <select id="channel">
+            <option>general</option>
+            <option>staff</option>
+            <option>dm-1-2</option>
+          </select>
+          <button id="join">Join</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Messages</h2>
+        <pre id="log">not connected</pre>
+        <input id="text" placeholder="message…" style="width: 60%" />
+        <button id="send">Send</button>
+      </div>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let socket = null;
+      const log = (value) => {
+        $('log').textContent += '\n' + JSON.stringify(value, null, 2);
+        $('log').scrollTop = $('log').scrollHeight;
+      };
+
+      $('connect').addEventListener('click', () => {
+        socket = new WebSocket(`ws://${location.host}/ws`);
+        socket.onopen = () => log({ type: 'open' });
+        socket.onmessage = (event) => log(JSON.parse(event.data));
+        socket.onclose = () => log({ type: 'closed' });
+      });
+      $('identify').addEventListener('click', () =>
+        socket?.send(JSON.stringify({ type: 'identify', userId: Number($('userId').value) }))
+      );
+      $('join').addEventListener('click', () =>
+        socket?.send(JSON.stringify({ type: 'join', channel: $('channel').value }))
+      );
+      $('send').addEventListener('click', () =>
+        socket?.send(JSON.stringify({ type: 'msg', text: $('text').value }))
+      );
+    </script>
+  </body>
+</html>

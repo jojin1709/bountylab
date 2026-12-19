@@ -79,6 +79,7 @@
 | **Inboxly** | saas | medium | 1: host-header password-reset poisoning (CWE-640/644) |
 | **Snippetly** | web | medium | 2: reflected XSS in search (CWE-79), admin key in the JS bundle (CWE-540) |
 | **NewsByte** | web | hard | 1: cache poisoning via X-Forwarded-Host → admin bot XSS (CWE-525) |
+| **SocketChat** | social | medium | 2: WebSocket channel without authorization (CWE-862), DM channel IDOR (CWE-639) |
 
 More labs arrive through `bountylab update` (the signed index) and community contributions.
 
@@ -111,11 +112,12 @@ notelocker   NoteLocker   saas       hard        0/3   1300
 paynest      PayNest      fintech    medium      0/4   1700
 shopkart     ShopKart     ecommerce  hard        1/4   1550
 snippetly    Snippetly    web        medium      0/2   750
+socketchat   SocketChat   social     medium      0/2   800
 taskhive     TaskHive     saas       hard        0/3   1200
 tokentavern  TokenTavern  saas       hard        0/3   1500
 userfirst    UserFirst    saas       medium      0/3   1200
 
-17 lab(s), 18610 total points, 500 earned
+18 lab(s), 19410 total points, 500 earned
 ```
 
 ---

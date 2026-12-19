@@ -1,0 +1,14 @@
+{
+  "name": "socketchat-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "SocketChat realtime chat (intentionally vulnerable lab)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}

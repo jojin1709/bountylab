@@ -1,0 +1,40 @@
+id: socketchat
+name: SocketChat
+company: SocketChat Inc. (fictional)
+category: social
+difficulty: medium
+version: 1
+summary: Realtime chat over WebSockets - identity and channel access are whatever the client says.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18098
+    - ws://127.0.0.1:18098/ws
+    - http://socketchat.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18098 and socketchat.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - socketchat.bountylab.local
+
+accounts: []
+
+bugs:
+  - id: ws-channel-no-authz
+    title: Any client can join any channel, including staff
+    severity: high
+    cwe: CWE-862
+    points: 400
+    flag_hash: "6f221d679a9567189a8ad054d59127f60029c1e59d955d19ac24bedd9b4db20c"
+  - id: dm-channel-idor
+    title: Direct-message channels are readable by id
+    severity: high
+    cwe: CWE-639
+    points: 400
+    flag_hash: "0d75d89fb2e4b15380339d1c947cad8110b9c19d5eea64c3dfddbc3c6209c714"
+
+hints:
+  - { bug: ws-channel-no-authz, text: "The hello message lists every channel, staff included. What does join check?" }
+  - { bug: dm-channel-idor, text: "DM channels are named dm-<a>-<b>. Try dm-2-3." }
