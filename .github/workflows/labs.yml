@@ -71,7 +71,14 @@ jobs:
               src="$project-$svc"
               dst="$REGISTRY/$OWNER/bountylab-$id-$svc"
               docker tag "$src" "$dst:latest"
-              docker push "$dst:latest"
+              # GHCR sometimes denies the very first push of a new package;
+              # the retry succeeds once the package exists.
+              for attempt in 1 2 3; do
+                if docker push "$dst:latest"; then break; fi
+                if [ "$attempt" = 3 ]; then echo "::error::could not push $dst"; exit 1; fi
+                echo "push of $dst denied, retrying ($attempt/3)…"
+                sleep 15
+              done
               digest="$(docker inspect --format '{{index .RepoDigests 0}}' "$dst:latest")"
               echo "$id $svc $digest" >> dist/images/digests.txt
             done
