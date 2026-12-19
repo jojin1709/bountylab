@@ -1,0 +1,14 @@
+{
+  "name": "authgate-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AuthGate OAuth provider (intentionally vulnerable lab)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "jsdom": "^25.0.0"
+  }
+}

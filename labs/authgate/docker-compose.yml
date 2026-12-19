@@ -1,0 +1,21 @@
+# SAFETY: ports MUST bind to 127.0.0.1 only — never 0.0.0.0.
+# `bountylab start` refuses any compose file that publishes elsewhere,
+# or that skips the sandbox settings below.
+services:
+  web:
+    build: ./src
+    ports:
+      - "127.0.0.1:18101:18101"
+    environment:
+      # The app builds its OAuth URLs from PORT: match the published one.
+      PORT: "18101"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18101/"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0

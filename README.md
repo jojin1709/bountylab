@@ -82,6 +82,7 @@
 | **SocketChat** | social | medium | 2: WebSocket channel without authorization (CWE-862), DM channel IDOR (CWE-639) |
 | **MailForge** | saas | hard | 3: EJS SSTI (CWE-1336), node-serialize cookie RCE (CWE-502), template IDOR (CWE-639) |
 | **DirVault** | saas | medium | 2: LDAP injection in login (CWE-90), LDAP injection in search (CWE-90) |
+| **AuthGate** | saas | hard | 1: OAuth PKCE downgrade + code leak to third-party scripts (CWE-287) |
 
 More labs arrive through `bountylab update` (the signed index) and community contributions.
 
@@ -100,6 +101,7 @@ cargo run -p bountylab-cli -- list              # scan labs/ and print the table
 
 ```text
 ID           NAME         CATEGORY   DIFFICULTY  BUGS  POINTS
+authgate     AuthGate     saas       hard        0/1   600
 booknest     BookNest     web        medium      0/3   1200
 chatterbox   ChatterBox   social     hard        0/2   900
 cloudcorp    CloudCorp    saas       hard        0/3   1200
@@ -121,7 +123,7 @@ taskhive     TaskHive     saas       hard        0/3   1200
 tokentavern  TokenTavern  saas       hard        0/3   1500
 userfirst    UserFirst    saas       medium      0/3   1200
 
-20 lab(s), 21610 total points, 500 earned
+21 lab(s), 22210 total points, 500 earned
 ```
 
 ---
