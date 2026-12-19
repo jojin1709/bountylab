@@ -1,0 +1,41 @@
+id: chatterbox
+name: ChatterBox
+company: ChatterBox Inc. (fictional)
+category: social
+difficulty: hard
+version: 1
+summary: Comment feed with an admin moderator who reviews reports in a real (headless) browser.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18088
+    - http://chatterbox.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18088 and chatterbox.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - chatterbox.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+  - { email: bob@test.local, password: "Bob#2026", role: user }
+
+bugs:
+  - id: stored-xss-admin-bot
+    title: Comments are stored raw and executed in the moderator's browser
+    severity: critical
+    cwe: CWE-79
+    points: 500
+    flag_hash: "256ea31dd555f2f97e31145d5ab3a16e2b442bfc42fe9729cfbef353510c8603"
+  - id: csrf-get-promote
+    title: Admin promotion is a state-changing GET without a CSRF token
+    severity: high
+    cwe: CWE-352
+    points: 400
+    flag_hash: "f47db11ced30cfa5be245fd8f80983e2d9124ce058b2f54e3769e205b08e7c57"
+
+hints:
+  - { bug: stored-xss-admin-bot, text: "The feed renders comments as HTML. What executes when the admin opens the feed? The admin bot's fetch carries its cookie." }
+  - { bug: csrf-get-promote, text: "Promotion happens over a GET with the admin's cookie. What tag makes a browser request any URL when a page loads?" }
