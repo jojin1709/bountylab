@@ -36,10 +36,16 @@ async fn get_text(
     let response = request.send().await.map_err(|e| LabError::UpdateFetch {
         detail: format!("{url}: {e}"),
     })?;
-    if !response.status().is_success() {
-        return Err(LabError::UpdateFetch {
-            detail: format!("{url}: HTTP {}", response.status()),
-        });
+    let status = response.status();
+    if !status.is_success() {
+        let detail = if status.as_u16() == 403 || status.as_u16() == 429 {
+            format!(
+                "{url}: HTTP {status} (GitHub API rate limit) - try again later, or set BOUNTYLAB_UPDATE_TOKEN / GH_TOKEN"
+            )
+        } else {
+            format!("{url}: HTTP {status}")
+        };
+        return Err(LabError::UpdateFetch { detail });
     }
     response.text().await.map_err(|e| LabError::UpdateFetch {
         detail: format!("{url}: {e}"),
@@ -106,9 +112,10 @@ pub async fn check_latest_release() -> Result<LatestRelease, LabError> {
         .map_err(|e| LabError::UpdateFetch {
             detail: format!("could not create HTTP client: {e}"),
         })?;
-    let token = std::env::var("BOUNTYLAB_UPDATE_TOKEN")
-        .ok()
-        .filter(|t| !t.trim().is_empty());
+    let token = ["BOUNTYLAB_UPDATE_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"]
+        .iter()
+        .filter_map(|name| std::env::var(name).ok())
+        .find(|t| !t.trim().is_empty());
     let token = token.as_deref().map(str::trim);
     let text = get_text(&client, RELEASES_API, token).await?;
     let value: serde_json::Value =

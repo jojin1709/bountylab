@@ -32,6 +32,7 @@
   let updating = $state(false);
   let updateStage = $state('');
   let appUpdate = $state<AppUpdate | null>(null);
+  let appUpdateError = $state<string | null>(null);
   let checkingUpdate = $state(false);
 
   const themes: { value: Theme; label: string; icon: typeof Sun }[] = [
@@ -110,10 +111,12 @@
 
   async function checkAppUpdate() {
     checkingUpdate = true;
+    appUpdate = null;
+    appUpdateError = null;
     try {
       appUpdate = await api.checkAppUpdate();
     } catch (error) {
-      toast('error', errorText(error));
+      appUpdateError = errorText(error);
     } finally {
       checkingUpdate = false;
     }
@@ -283,6 +286,18 @@
           <ExternalLink size={13} /> Open release page
         </button>
       {/if}
+    {:else if appUpdateError}
+      <span class="update-error small">{appUpdateError}</span>
+    {/if}
+    {#if !appUpdate || !appUpdate.up_to_date}
+      <button
+        class="btn"
+        onclick={() =>
+          openUrl('https://github.com/jojin1709/bountylab/releases')
+            .catch((e: unknown) => toast('error', errorText(e)))}
+      >
+        <ExternalLink size={13} /> All releases
+      </button>
     {/if}
   </div>
 </section>
@@ -387,6 +402,10 @@
     accent-color: var(--accent);
     width: 15px;
     height: 15px;
+  }
+  .update-error {
+    color: var(--hard);
+    max-width: 420px;
   }
   .theme {
     font: inherit;
