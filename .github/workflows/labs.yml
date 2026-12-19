@@ -153,3 +153,21 @@ jobs:
             dist/index.json
             dist/index.json.minisig
             dist/*.tar.gz
+
+      - name: Mirror the latest installers on the labs release
+        # So .../releases/download/labs-latest/BountyLab_x64-setup.exe also works.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p mirror
+          # Download from the newest app release (never from labs-latest itself).
+          tag="$(gh release list --exclude-drafts --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')"
+          if [ -z "$tag" ] || [ "$tag" = "labs-latest" ]; then
+            echo "no newer app release to mirror from (latest is ${tag:-none})"
+            exit 0
+          fi
+          gh release download "$tag" --pattern "BountyLab_x64-*" --dir mirror || true
+          if [ -n "$(ls -A mirror)" ]; then
+            gh release upload labs-latest mirror/* --clobber
+          fi
