@@ -249,6 +249,9 @@ app.post(
       return res.status(400).json({ error: 'insufficient funds' });
     }
 
+    // Risk check before moving money (simulated external service call).
+    await new Promise((resolve) => setTimeout(resolve, 75));
+
     await db.query(
       'UPDATE accounts SET balance = balance - $1 WHERE id = $2',
       [value, sender.id]

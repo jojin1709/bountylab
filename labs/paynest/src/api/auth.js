@@ -43,6 +43,31 @@ function signToken(user) {
   );
 }
 
+// Hand-rolled verification (the kind you find in "we don't need a library"
+// code): parses the token, then checks the signature according to the
+// algorithm *the token itself* claims.
+function verifyToken(token) {
+  const parts = (token || '').split('.');
+  if (parts.length !== 3) throw new Error('malformed token');
+  const [headerB64, payloadB64, signatureB64] = parts;
+  const header = JSON.parse(Buffer.from(headerB64, 'base64url').toString());
+  const data = `${headerB64}.${payloadB64}`;
+  const signature = Buffer.from(signatureB64, 'base64url');
+
+  let valid = false;
+  if (header.alg === 'RS256') {
+    valid = crypto.verify('sha256', Buffer.from(data), PUBLIC_KEY, signature);
+  } else if (header.alg === 'HS256') {
+    // "legacy partners sign with the key they were given"
+    const expected = crypto.createHmac('sha256', PUBLIC_KEY).update(data).digest();
+    valid =
+      expected.length === signature.length &&
+      crypto.timingSafeEqual(expected, signature);
+  }
+  if (!valid) throw new Error('bad signature');
+  return JSON.parse(Buffer.from(payloadB64, 'base64url').toString());
+}
+
 function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
@@ -50,10 +75,7 @@ function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'missing bearer token' });
   }
   try {
-    // Signed with RS256 by us; HS256 still accepted for legacy partners.
-    req.user = jwt.verify(token, PUBLIC_KEY, {
-      algorithms: ['RS256', 'HS256'],
-    });
+    req.user = verifyToken(token);
     next();
   } catch {
     return res.status(401).json({ error: 'invalid token' });
