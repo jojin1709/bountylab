@@ -199,11 +199,12 @@ fn run_elevated_copy(src: &Path, dest: &Path) -> Result<(), String> {
     // Everything here is fixed text + base64 (charset [A-Za-z0-9+/=]).
     let outer = format!(
         "$p = Start-Process -FilePath powershell.exe -Verb RunAs -Wait -PassThru \
-         -ErrorAction Stop -ArgumentList '-NoProfile','-EncodedCommand','{encoded}'; \
+         -ErrorAction Stop -ArgumentList '-NoProfile','-WindowStyle','Hidden','-EncodedCommand','{encoded}'; \
          exit $p.ExitCode"
     );
-    let status = std::process::Command::new("powershell.exe")
-        .args(["-NoProfile", "-Command", &outer])
+    let mut cmd = std::process::Command::new("powershell.exe");
+    cmd.args(["-NoProfile", "-Command", &outer]);
+    let status = crate::process::hidden(&mut cmd)
         .status()
         .map_err(|e| format!("could not launch PowerShell: {e}"))?;
     if status.success() {

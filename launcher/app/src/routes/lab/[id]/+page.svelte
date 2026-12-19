@@ -212,7 +212,7 @@
       <div class="badges">
         <DifficultyBadge difficulty={detail.difficulty} />
         <span class="chip">{detail.category}</span>
-        <span class="chip">{detail.bugs} bugs · {detail.points} pts</span>
+        <span class="chip">{detail.bugs} {detail.bugs === 1 ? 'bug' : 'bugs'} · {detail.points} pts</span>
         {#if detail.source === 'community'}
           <span class="chip community">
             Community{detail.author ? ` (@${detail.author})` : ''}

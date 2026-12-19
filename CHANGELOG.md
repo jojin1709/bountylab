@@ -3,6 +3,30 @@
 Notable changes to BountyLab. Labs update independently through the signed
 index (`bountylab update`), so they are not listed per version.
 
+## [0.1.5] — 2026-12-19
+
+### Added
+- New lab **ShopKart** (hard): IDOR, SSRF, path traversal and prototype
+  pollution (CWE-639, CWE-918, CWE-22, CWE-1321).
+- Hello Lab now ships a report template.
+
+### Changed
+- Child processes (docker, wsl, winget, the hosts helper) run without console
+  windows, so the app no longer flashes terminals.
+- The proxy routes use explicit `http://` site addresses.
+- Smaller UI fixes (bug plurals, hint button state).
+
+### Fixed
+- Docker 29 rejected the compose project filter (Start/Stop/Reset from the app).
+- PayNest: JWT-confusion bug was blocked by jsonwebtoken 9 (now a realistic
+  hand-rolled verifier); the transfer race needed a realistic delay.
+- PayNest: API key path, nginx/postgres capabilities under `cap_drop: ALL`.
+
+## [0.1.4] — 2026-12-19
+
+- Rebuilt after live Docker testing: Docker label filter fix, network sandbox
+  policy refinement, lab compose fixes.
+
 ## [0.1.3] — 2026-12-18
 
 ### Added

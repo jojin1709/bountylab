@@ -1,0 +1,55 @@
+id: shopkart
+name: ShopKart
+company: ShopKart Inc. (fictional)
+category: ecommerce
+difficulty: hard
+version: 1
+summary: Tiny API-driven storefront with an image proxy, a file service and a preferences endpoint.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18083
+    - http://shopkart.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18083 and shopkart.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - shopkart.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+  - { email: bob@test.local, password: "Bob#2026", role: user }
+
+bugs:
+  - id: idor-orders
+    title: Order details are served by id without an ownership check
+    severity: high
+    cwe: CWE-639
+    points: 300
+    flag_hash: "c2262d20003831a6ae5c77d61fb0cbcab665b258f068dc5435c3c494f8704e14"
+  - id: ssrf-image-proxy
+    title: The image proxy fetches any URL, including the internal metrics service
+    severity: high
+    cwe: CWE-918
+    points: 400
+    flag_hash: "8fed006e9e404de29a8ffb8e09fb7d70dd45569006aed2f4d9f05eeafc7254a0"
+  - id: path-traversal-files
+    title: The receipt file service escapes its base directory
+    severity: high
+    cwe: CWE-22
+    points: 350
+    flag_hash: "85dab4bab9cc7b522377328da6bf318feb1e05931fe9d0d5ac86551b82eb54ed"
+  - id: prototype-pollution-admin
+    title: Preferences are deep-merged into Object.prototype, flipping the admin check
+    severity: critical
+    cwe: CWE-1321
+    points: 500
+    flag_hash: "71b047862632de07327068e2a9b1a6f054d4b52879ca830d6d6ef0bcfafe31dc"
+
+hints:
+  - { bug: idor-orders, text: "Your own orders come back from /api/orders. What happens if you ask the detail endpoint for the next id?" }
+  - { bug: ssrf-image-proxy, text: "The proxy only checks that the URL starts with http(s). What else is listening inside the container? Try common localhost ports." }
+  - { bug: path-traversal-files, text: "The name parameter is joined onto a base folder. Can you climb out of it with ../ ?" }
+  - { bug: prototype-pollution-admin, text: "The profile merge recurses into objects. What is the special key every JavaScript object inherits from?" }

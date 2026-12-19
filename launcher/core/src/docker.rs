@@ -198,9 +198,9 @@ pub async fn project_logs(project: &str, tail: usize) -> Result<String, LabError
 
 /// Check that the `docker compose` plugin is available.
 pub fn compose_version() -> Result<String, LabError> {
-    let output = Command::new("docker")
-        .arg("compose")
-        .arg("version")
+    let mut cmd = Command::new("docker");
+    cmd.arg("compose").arg("version");
+    let output = crate::process::hidden(&mut cmd)
         .output()
         .map_err(LabError::ComposeLaunch)?;
     if !output.status.success() {
@@ -243,7 +243,9 @@ pub fn compose_down(compose_file: &Path, project: &str, volumes: bool) -> Result
 }
 
 fn run_compose(mut cmd: Command) -> Result<(), LabError> {
-    let output = cmd.output().map_err(LabError::ComposeLaunch)?;
+    let output = crate::process::hidden(&mut cmd)
+        .output()
+        .map_err(LabError::ComposeLaunch)?;
     if output.status.success() {
         return Ok(());
     }

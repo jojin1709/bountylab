@@ -22,7 +22,7 @@
   <div class="meta">
     <DifficultyBadge difficulty={lab.difficulty} />
     <span class="chip">{lab.category}</span>
-    <span class="chip">{lab.bugs} bugs · {lab.points} pts</span>
+    <span class="chip">{lab.bugs} {lab.bugs === 1 ? 'bug' : 'bugs'} · {lab.points} pts</span>
     {#if lab.source === 'community'}
       <span class="chip community" title="Community-contributed lab">
         community{lab.author ? ` · @${lab.author}` : ''}

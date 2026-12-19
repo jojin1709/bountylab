@@ -644,16 +644,16 @@ pub async fn write_wslconfig() -> Result<String, String> {
 pub async fn install_docker(app: AppHandle) -> Result<String, String> {
     emit(&app, "setup", "installing Docker Desktop with winget…");
     let output = tokio::task::spawn_blocking(|| {
-        std::process::Command::new("winget.exe")
-            .args([
-                "install",
-                "-e",
-                "--id",
-                "Docker.DockerDesktop",
-                "--accept-package-agreements",
-                "--accept-source-agreements",
-            ])
-            .output()
+        let mut cmd = std::process::Command::new("winget.exe");
+        cmd.args([
+            "install",
+            "-e",
+            "--id",
+            "Docker.DockerDesktop",
+            "--accept-package-agreements",
+            "--accept-source-agreements",
+        ]);
+        launcher_core::process::hidden(&mut cmd).output()
     })
     .await
     .map_err(err)?

@@ -51,7 +51,9 @@ pub fn wsl_status() -> WslStatus {
     }
     #[cfg(windows)]
     {
-        match Command::new("wsl.exe").arg("--status").output() {
+        let mut command = Command::new("wsl.exe");
+        command.arg("--status");
+        match crate::process::hidden(&mut command).output() {
             Ok(output) => {
                 let mut text = decode_console(&output.stdout);
                 text.push_str(&decode_console(&output.stderr));

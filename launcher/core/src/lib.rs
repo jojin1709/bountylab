@@ -7,6 +7,7 @@ pub mod hosts;
 pub mod index;
 pub mod lab;
 pub mod loader;
+pub mod process;
 pub mod progress;
 pub mod proxy;
 pub mod system;
