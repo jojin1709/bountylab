@@ -7,6 +7,7 @@
   import { errorText, settings, setLabsDir, toast } from '$lib/state.svelte';
 
   let labs = $state<LabSummary[]>([]);
+  let states = $state<Record<string, string>>({});
   let loading = $state(true);
   let loadError = $state<string | null>(null);
   let query = $state('');
@@ -35,7 +36,13 @@
     loading = true;
     loadError = null;
     try {
-      labs = await api.listLabs(settings.labsDir);
+      const list = await api.listLabs(settings.labsDir);
+      labs = list;
+      // Per-lab container state (shown on the cards).
+      const entries = await Promise.all(
+        list.map(async (lab) => [lab.id, await api.labState(lab.id).catch(() => 'unknown')] as const)
+      );
+      states = Object.fromEntries(entries);
     } catch (error) {
       loadError = errorText(error);
       labs = [];
@@ -146,7 +153,7 @@
 {:else}
   <div class="grid">
     {#each filtered as lab (lab.id)}
-      <LabCard {lab} />
+      <LabCard {lab} state={states[lab.id] ?? 'unknown'} />
     {/each}
   </div>
 {/if}

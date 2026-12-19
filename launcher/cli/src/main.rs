@@ -45,6 +45,8 @@ enum Command {
         #[arg(long, default_value_t = 100)]
         tail: usize,
     },
+    /// Start a lab and open it in your browser
+    Dev { lab: String },
     /// Manage *.bountylab.local hosts entries and the Caddy proxy
     Hosts {
         #[command(subcommand)]
@@ -126,6 +128,7 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Reset { lab } => reset(&labs_dir, &lab).await?,
         Command::Logs { lab, tail } => logs(&labs_dir, &lab, tail).await?,
         Command::Hosts { action } => hosts_cmd(&labs_dir, action).await?,
+        Command::Dev { lab } => dev(&labs_dir, &lab).await?,
         Command::Hint { lab } => hint(&labs_dir, &lab)?,
         Command::Submit { lab, flag } => submit(&labs_dir, &lab, &flag)?,
         Command::Solution { lab, give_up, yes } => solution(&labs_dir, &lab, give_up, yes)?,
@@ -511,6 +514,47 @@ async fn start(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
     );
     docker::compose_up(&compose_file, &project, true)?;
     report_running(&lab, &project).await
+}
+
+/// `bountylab dev <lab>`: start the lab and open its URL in the browser.
+async fn dev(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
+    start(labs_dir, id).await?;
+    let project = docker::project_name(id);
+    let containers = docker::project_containers(&project).await?;
+    let url = containers
+        .iter()
+        .flat_map(|container| container.ports.iter())
+        .find_map(|port| {
+            port.split_once("->")
+                .map(|(host, _)| format!("http://{host}"))
+        });
+    match url {
+        Some(url) => {
+            println!("opening {url}");
+            open_browser(&url)?;
+        }
+        None => println!("no published port to open"),
+    }
+    Ok(())
+}
+
+/// Open a URL in the default browser without a console window.
+fn open_browser(url: &str) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        let mut cmd = std::process::Command::new("cmd");
+        cmd.args(["/c", "start", "", url]);
+        launcher_core::process::hidden(&mut cmd).spawn()?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").arg(url).spawn()?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open").arg(url).spawn()?;
+    }
+    Ok(())
 }
 
 async fn stop(labs_dir: &Path, id: &str) -> anyhow::Result<()> {

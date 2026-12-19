@@ -347,7 +347,7 @@ dependencies = [
 
 [[package]]
 name = "bountylab-app"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "launcher-core",
  "serde",
@@ -1960,7 +1960,7 @@ dependencies = [
 
 [[package]]
 name = "launcher-core"
-version = "0.1.6"
+version = "0.1.7"
 dependencies = [
  "bollard",
  "flate2",

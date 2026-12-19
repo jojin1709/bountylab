@@ -3,7 +3,7 @@
   import DifficultyBadge from './DifficultyBadge.svelte';
   import ProgressRing from './ProgressRing.svelte';
 
-  let { lab }: { lab: LabSummary } = $props();
+  let { lab, state = 'unknown' }: { lab: LabSummary; state?: string } = $props();
 </script>
 
 <a class="card lab-card" href="/lab/{lab.id}">
@@ -12,11 +12,18 @@
       <div class="company muted">{lab.company}</div>
       <h3>{lab.name}</h3>
     </div>
-    <ProgressRing
-      value={lab.found}
-      max={lab.bugs}
-      label="{lab.found}/{lab.bugs} bugs found"
-    />
+    <div class="right">
+      {#if state === 'running'}
+        <span class="chip running">● running</span>
+      {:else if state === 'stopped' || state === 'degraded'}
+        <span class="chip">{state}</span>
+      {/if}
+      <ProgressRing
+        value={lab.found}
+        max={lab.bugs}
+        label="{lab.found}/{lab.bugs} bugs found"
+      />
+    </div>
   </div>
   <p class="summary">{lab.summary}</p>
   <div class="meta">
@@ -61,6 +68,15 @@
   .company {
     font-size: 11.5px;
     margin-bottom: 2px;
+  }
+  .right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .running {
+    color: var(--easy);
+    border-color: color-mix(in srgb, var(--easy) 40%, transparent);
   }
   h3 {
     margin: 0;

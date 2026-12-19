@@ -5,44 +5,172 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ShopKart</title>
     <style>
-      body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; margin: 0; background: #f5f5f7; color: #1d1d1f; }
-      header { background: #fff; border-bottom: 1px solid #e5e5ea; padding: 14px 24px; font-weight: 700; }
-      header span { color: #0071e3; }
-      main { max-width: 720px; margin: 32px auto; padding: 0 16px; }
-      .card { background: #fff; border: 1px solid #e5e5ea; border-radius: 14px; padding: 20px; margin-bottom: 14px; }
-      code { background: #f5f5f7; padding: 2px 6px; border-radius: 6px; }
-      h2 { font-size: 16px; margin: 0 0 8px; }
-      li { margin-bottom: 4px; font-size: 13.5px; }
-      .muted { color: #6e6e73; font-size: 13px; }
+      :root { --bg:#f5f5f7; --surface:#fff; --text:#1d1d1f; --text2:#6e6e73; --border:#e5e5ea; --accent:#0071e3; }
+      * { box-sizing: border-box; }
+      body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; margin: 0; background: var(--bg); color: var(--text); line-height: 1.5; }
+      header { position: sticky; top: 0; background: rgba(255,255,255,.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); padding: 12px 24px; display: flex; align-items: center; justify-content: space-between; }
+      header .brand { font-weight: 700; font-size: 18px; }
+      header .brand span { color: var(--accent); }
+      header .who { font-size: 13px; color: var(--text2); }
+      main { max-width: 820px; margin: 28px auto; padding: 0 16px; }
+      .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.05); }
+      h2 { font-size: 15px; margin: 0 0 10px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; }
+      .product { border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+      .product .name { font-weight: 600; font-size: 14px; }
+      .product .price { color: var(--text2); font-size: 13px; }
+      input, button, select { font: inherit; }
+      input { padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); width: 100%; margin-bottom: 8px; }
+      button { padding: 8px 16px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; cursor: pointer; }
+      button.ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; }
+      .muted { color: var(--text2); font-size: 13px; }
+      table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+      th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+      th { color: var(--text2); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+      .tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--text2); }
+      pre { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; font-size: 12px; overflow: auto; margin: 10px 0 0; }
+      code { background: var(--bg); padding: 2px 6px; border-radius: 6px; font-size: 12.5px; }
     </style>
   </head>
   <body>
-    <header>Shop<span>Kart</span></header>
+    <header>
+      <div class="brand">Shop<span>Kart</span></div>
+      <div class="who" id="who">not signed in</div>
+    </header>
+
     <main>
-      <div class="card">
-        <h2>Welcome to ShopKart</h2>
-        <p class="muted">
-          A tiny API-driven storefront. Test accounts:
-          <code>alice@test.local / Alice#2026</code>,
-          <code>bob@test.local / Bob#2026</code>.
-        </p>
+      <div class="card" id="login-card">
+        <h2>Sign in</h2>
+        <p class="muted">alice@test.local / Alice#2026 · bob@test.local / Bob#2026</p>
+        <form id="login-form">
+          <input id="email" placeholder="email" autocomplete="username" />
+          <input id="password" placeholder="password" type="password" autocomplete="current-password" />
+          <div class="row"><button type="submit">Sign in</button></div>
+        </form>
+        <pre id="login-out" hidden></pre>
       </div>
+
       <div class="card">
-        <h2>API</h2>
-        <ul>
-          <li><code>POST /api/login</code> {'{'} email, password {'}'}</li>
-          <li><code>GET /api/products</code></li>
-          <li><code>GET /api/orders</code> (Bearer token)</li>
-          <li><code>GET /api/orders/:id</code></li>
-          <li><code>GET /api/files?name=receipt-1.txt</code></li>
-          <li><code>GET /api/fetch?url=…</code> (image proxy)</li>
-          <li><code>GET/POST /api/profile</code></li>
-        </ul>
+        <div class="row" style="justify-content: space-between; align-items: center;">
+          <h2 style="margin: 0;">Products</h2>
+          <button class="ghost" id="logout" hidden>Sign out</button>
+        </div>
+        <div class="grid" id="products" style="margin-top: 10px;"></div>
       </div>
+
       <div class="card">
-        <h2>Scope</h2>
-        <p class="muted">Only this host and port. See the lab README for the rules.</p>
+        <h2>My orders</h2>
+        <div id="orders"><p class="muted">Sign in to see your orders.</p></div>
+        <pre id="order-detail" hidden></pre>
+      </div>
+
+      <div class="card">
+        <h2>Preferences</h2>
+        <p class="muted">Theme and newsletter settings for your profile.</p>
+        <form id="profile-form" class="row">
+          <select id="theme" style="padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg);">
+            <option value="light">light</option>
+            <option value="dark">dark</option>
+            <option value="system">system</option>
+          </select>
+          <button type="submit">Save preferences</button>
+        </form>
+        <pre id="profile-out" hidden></pre>
+      </div>
+
+      <div class="card">
+        <h2>Receipts</h2>
+        <p class="muted">Order receipts: <code>/api/files?name=receipt-1.txt</code></p>
+        <div class="row">
+          <input id="receipt-name" value="receipt-1.txt" style="max-width: 260px;" />
+          <button class="ghost" id="receipt-load">Load receipt</button>
+        </div>
+        <pre id="receipt-out" hidden></pre>
       </div>
     </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const token = () => localStorage.getItem('shopkart_token') || '';
+      const show = (el, value) => {
+        el.hidden = false;
+        el.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+      };
+
+      async function call(path, options = {}) {
+        const headers = { ...(options.headers || {}) };
+        if (token()) headers.Authorization = `Bearer ${token()}`;
+        if (options.body) headers['Content-Type'] = 'application/json';
+        const response = await fetch(path, { ...options, headers });
+        return response.json();
+      }
+
+      function renderSession() {
+        const saved = localStorage.getItem('shopkart_user');
+        $('who').textContent = saved ? `signed in as ${JSON.parse(saved).email}` : 'not signed in';
+        $('logout').hidden = !saved;
+      }
+
+      async function loadProducts() {
+        const data = await call('/api/products');
+        $('products').innerHTML = (data.products || [])
+          .map((p) => `<div class="product"><div class="name">${p.name}</div><div class="price">$${Number(p.price).toFixed(2)}</div></div>`)
+          .join('');
+      }
+
+      async function loadOrders() {
+        if (!token()) return;
+        const data = await call('/api/orders');
+        const orders = data.orders || [];
+        $('orders').innerHTML = orders.length
+          ? `<table><thead><tr><th>#</th><th>Item</th><th>Total</th><th></th></tr></thead><tbody>${orders
+              .map((o) => `<tr><td>${o.id}</td><td>${o.item}</td><td>$${Number(o.total).toFixed(2)}</td><td><button class="ghost" data-order="${o.id}">View</button></td></tr>`)
+              .join('')}</tbody></table>`
+          : '<p class="muted">No orders yet.</p>';
+        $('orders').querySelectorAll('button[data-order]').forEach((button) => {
+          button.addEventListener('click', async () => {
+            show($('order-detail'), await call(`/api/orders/${button.dataset.order}`));
+          });
+        });
+      }
+
+      $('login-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = await call('/api/login', {
+          method: 'POST',
+          body: JSON.stringify({ email: $('email').value, password: $('password').value })
+        });
+        if (data.token) {
+          localStorage.setItem('shopkart_token', data.token);
+          localStorage.setItem('shopkart_user', JSON.stringify(data.user));
+          renderSession();
+          loadOrders();
+        } else {
+          show($('login-out'), data);
+        }
+      });
+
+      $('logout').addEventListener('click', () => {
+        localStorage.removeItem('shopkart_token');
+        localStorage.removeItem('shopkart_user');
+        renderSession();
+        $('orders').innerHTML = '<p class="muted">Sign in to see your orders.</p>';
+      });
+
+      $('profile-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        show($('profile-out'), await call('/api/profile', { method: 'POST', body: JSON.stringify({ theme: $('theme').value }) }));
+      });
+
+      $('receipt-load').addEventListener('click', async () => {
+        const response = await fetch(`/api/files?name=${encodeURIComponent($('receipt-name').value)}`);
+        show($('receipt-out'), await response.text());
+      });
+
+      renderSession();
+      loadProducts();
+      loadOrders();
+    </script>
   </body>
 </html>

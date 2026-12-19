@@ -1,0 +1,60 @@
+name: labs-test
+
+# Builds and boots every lab on a real Docker runner and checks its HTTP
+# endpoint, so a broken compose file or image is caught on GitHub too.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "labs/**"
+      - ".github/workflows/labs-test.yml"
+  pull_request:
+    paths:
+      - "labs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: labs-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Boot every lab and check its endpoint
+        run: |
+          set -euo pipefail
+          failed=0
+          for dir in labs/*/; do
+            id=$(basename "$dir")
+            case "$id" in _*|.*) continue ;; esac
+            [ -f "$dir/lab.yml" ] || continue
+            [ -f "$dir/docker-compose.yml" ] || continue
+            echo "::group::$id"
+            project="test-$id"
+            if docker compose -f "$dir/docker-compose.yml" -p "$project" up -d --build --wait --wait-timeout 300; then
+              port=$(grep -oE '127\.0\.0\.1:[0-9]+' "$dir/docker-compose.yml" | head -1 | cut -d: -f2)
+              if [ -n "$port" ]; then
+                code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$port/" || true)
+                echo "port $port -> HTTP $code"
+                case "$code" in
+                  2*|3*|4*) : ;; # any answer means the server is up
+                  *) echo "::error::$id did not answer on 127.0.0.1:$port"; failed=1 ;;
+                esac
+              fi
+            else
+              echo "::error::$id failed to start"
+              docker compose -f "$dir/docker-compose.yml" -p "$project" logs --tail 50 || true
+              failed=1
+            fi
+            docker compose -f "$dir/docker-compose.yml" -p "$project" down -v || true
+            echo "::endgroup::"
+          done
+          exit $failed

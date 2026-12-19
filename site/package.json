@@ -15,6 +15,7 @@
     "@sveltejs/kit": "^2",
     "@sveltejs/vite-plugin-svelte": "^6",
     "@types/node": "^26.6.12",
+    "marked": "^18.4.2",
     "svelte": "^5",
     "svelte-check": "^4",
     "typescript": "^5",
