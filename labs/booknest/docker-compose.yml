@@ -1,0 +1,54 @@
+# SAFETY: ports MUST bind to 127.0.0.1 only — never 0.0.0.0.
+# `bountylab start` refuses any compose file that publishes elsewhere,
+# or that skips the sandbox settings below.
+services:
+  web:
+    build: ./src
+    ports:
+      - "127.0.0.1:18084:3000"
+    networks: [default, internal]
+    environment:
+      DATABASE_URL: postgres://booknest:booknest-dev-pw@db:5432/booknest
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/books"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 128
+    mem_limit: 256m
+    cpus: 1.0
+
+  db:
+    image: postgres:16-alpine
+    networks: [internal]
+    environment:
+      POSTGRES_USER: booknest
+      POSTGRES_PASSWORD: booknest-dev-pw
+      POSTGRES_DB: booknest
+    volumes:
+      - booknest-db:/var/lib/postgresql/data
+      - ./src/db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U booknest -d booknest"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    # Postgres' entrypoint needs these to chown its data dir and drop user.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0
+
+volumes:
+  booknest-db:
+
+networks:
+  internal:
+    internal: true

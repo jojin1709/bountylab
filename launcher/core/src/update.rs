@@ -12,10 +12,11 @@ use std::path::{Component, Path, PathBuf};
 use crate::error::LabError;
 use crate::index::{Index, LabEntry, verify_signature};
 
-/// Where `bountylab update` looks by default: the latest GitHub release
-/// of this repository.
+/// Where `bountylab update` looks by default: the rolling lab release of
+/// this repository. (Not `releases/latest`, which is the newest app
+/// release and does not carry the lab index.)
 pub const DEFAULT_INDEX_URL: &str =
-    "https://github.com/jojin1709/bountylab/releases/latest/download/index.json";
+    "https://github.com/jojin1709/bountylab/releases/download/labs-latest/index.json";
 
 /// What an update run did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

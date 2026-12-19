@@ -1,0 +1,48 @@
+id: booknest
+name: BookNest
+company: BookNest Inc. (fictional)
+category: web
+difficulty: medium
+version: 1
+summary: Small bookstore with a search box, a login form and an order history.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18084
+    - http://booknest.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18084 and booknest.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - booknest.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+  - { email: bob@test.local, password: "Bob#2026", role: user }
+
+bugs:
+  - id: search-union-sqli
+    title: Book search is injectable (UNION reads the secrets table)
+    severity: critical
+    cwe: CWE-89
+    points: 400
+    flag_hash: "efc3680f97b9b1e12af59f1213e040a9d881e6fdd77615ff8107c3521b099674"
+  - id: login-sqli-bypass
+    title: Login concatenates credentials into SQL (authentication bypass)
+    severity: critical
+    cwe: CWE-89
+    points: 500
+    flag_hash: "9c17f49eda38c91a27d9bfd7a6722aa31e2d2c45f91954ccb0032f6663594038"
+  - id: order-idor
+    title: Order detail endpoint has no ownership check
+    severity: high
+    cwe: CWE-639
+    points: 300
+    flag_hash: "ac7a6d333e66a97c5ec02c1d7c8eca2a3a5d209127372a710c35b54e13d25b8f"
+
+hints:
+  - { bug: search-union-sqli, text: "The search box echoes database errors. How many columns does the book query return?" }
+  - { bug: login-sqli-bypass, text: "What does the SQL look like if your password is ' OR 1=1 -- ?" }
+  - { bug: order-idor, text: "You can list your orders. Does the detail endpoint care which order id you ask for?" }
