@@ -876,15 +876,21 @@ mod tests {
             let text = std::fs::read_to_string(&proxy).unwrap();
             assert_eq!(port_problems(&text).unwrap(), Vec::<String>::new());
         }
-        for file in [
-            "_template/docker-compose.yml",
-            "hello/docker-compose.yml",
-            "paynest/docker-compose.yml",
-        ] {
-            let path = root.join(file);
-            if path.exists() {
-                check_compose_file(&path).unwrap_or_else(|e| panic!("{file} must pass: {e}"));
+        // Every real lab must pass the full sandbox policy.
+        let mut checked = 0;
+        for entry in std::fs::read_dir(&root).expect("labs folder") {
+            let entry = entry.expect("dir entry");
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with('_') || name.starts_with('.') {
+                continue;
+            }
+            let path = entry.path().join("docker-compose.yml");
+            if path.is_file() {
+                check_compose_file(&path)
+                    .unwrap_or_else(|e| panic!("{name}/docker-compose.yml must pass: {e}"));
+                checked += 1;
             }
         }
+        assert!(checked >= 4, "expected at least 4 labs, checked {checked}");
     }
 }

@@ -1,0 +1,48 @@
+id: taskhive
+name: TaskHive
+company: TaskHive Inc. (fictional)
+category: saas
+difficulty: hard
+version: 1
+summary: Task manager with a GraphQL API and a built-in GraphiQL IDE.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18085
+    - http://taskhive.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18085 and taskhive.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - taskhive.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+  - { email: bob@test.local, password: "Bob#2026", role: user }
+
+bugs:
+  - id: introspection-debug-field
+    title: Introspection reveals an undocumented debug field that leaks internals
+    severity: high
+    cwe: CWE-200
+    points: 350
+    flag_hash: "d0f50037072a1a0f6311163d685f4b9f2f0af9262b2bcd760823b415785654b6"
+  - id: task-idor
+    title: The task(id) query has no ownership check (read anyone's tasks)
+    severity: high
+    cwe: CWE-639
+    points: 350
+    flag_hash: "aa0ceb49a4850a44ae5cd6e5b04876a7a632a1dac2df0ed32f7a23fd9c40450c"
+  - id: batched-pin-bruteforce
+    title: Batched GraphQL operations brute-force the admin PIN without rate limits
+    severity: critical
+    cwe: CWE-307
+    points: 500
+    flag_hash: "8583f50e0b4f369890de06a84714394fa118f1c6798cca36341c62bf00e1f8f8"
+
+hints:
+  - { bug: introspection-debug-field, text: "Introspection lists every field, including ones the frontend never uses. Look for a diagnostics query." }
+  - { bug: task-idor, text: "tasks(token) filters by owner. Does task(id) even ask who you are?" }
+  - { bug: batched-pin-bruteforce, text: "The admin PIN is 4 digits and there is no rate limit. What if you send thousands of operations in ONE HTTP request (the API accepts an array)?" }

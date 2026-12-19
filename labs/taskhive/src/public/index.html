@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>TaskHive</title>
+    <style>
+      body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; margin: 0; background: #f5f5f7; color: #1d1d1f; }
+      header { background: #fff; border-bottom: 1px solid #e5e5ea; padding: 14px 24px; font-weight: 700; }
+      header span { color: #0071e3; }
+      main { max-width: 720px; margin: 32px auto; padding: 0 16px; }
+      .card { background: #fff; border: 1px solid #e5e5ea; border-radius: 14px; padding: 20px; margin-bottom: 14px; }
+      h2 { font-size: 16px; margin: 0 0 10px; }
+      code { background: #f5f5f7; padding: 2px 6px; border-radius: 6px; }
+      .muted { color: #6e6e73; font-size: 13px; }
+      pre { background: #f5f5f7; border: 1px solid #e5e5ea; border-radius: 10px; padding: 12px; overflow: auto; font-size: 12px; }
+      a { color: #0071e3; }
+    </style>
+  </head>
+  <body>
+    <header>Task<span>Hive</span></header>
+    <main>
+      <div class="card">
+        <h2>Task manager with a GraphQL API</h2>
+        <p class="muted">
+          The API IDE is at <a href="/graphql">/graphql</a> (GraphiQL).
+          Test accounts: <code>alice@test.local / Alice#2026</code>,
+          <code>bob@test.local / Bob#2026</code>.
+        </p>
+      </div>
+      <div class="card">
+        <h2>Try it</h2>
+        <pre>mutation {
+  login(email: "alice@test.local", password: "Alice#2026")
+}</pre>
+        <pre>query {
+  tasks(token: "&lt;token&gt;") { id title done }
+}</pre>
+      </div>
+      <div class="card">
+        <h2>Scope</h2>
+        <p class="muted">Only this host. See the lab README for the rules.</p>
+      </div>
+    </main>
+  </body>
+</html>

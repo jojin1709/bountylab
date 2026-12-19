@@ -84,6 +84,9 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 | **PayNest** | fintech | medium | 4: IDOR (CWE-639), JWT confusion (CWE-347), transfer race (CWE-362), reset-token IDOR (CWE-639) |
 | **ShopKart** | ecommerce | hard | 4: order IDOR (CWE-639), SSRF (CWE-918), path traversal (CWE-22), prototype pollution (CWE-1321) |
 | **BookNest** | web | medium | 3: SQL injection in search (CWE-89), SQL injection login bypass (CWE-89), order IDOR (CWE-639) |
+| **TaskHive** | saas | hard | 3: GraphQL introspection leak (CWE-200), task IDOR (CWE-639), batched PIN brute-force (CWE-307) |
+
+Coming soon: a file-upload lab (CWE-434), an XSS/CSRF lab with a simulated victim browser, and a FastAPI/PHP lab for mixed stacks.
 
 More labs arrive through `bountylab update` (the signed index) and community contributions.
 
@@ -106,8 +109,9 @@ booknest  BookNest   web        medium      0/3   1200
 hello     Hello Lab  web        easy        0/1   10
 paynest   PayNest    fintech    medium      0/4   1700
 shopkart  ShopKart   ecommerce  hard        0/4   1550
+taskhive  TaskHive   saas       hard        0/3   1200
 
-4 lab(s), 4460 total points, 0 earned
+5 lab(s), 5660 total points, 0 earned
 ```
 
 ---

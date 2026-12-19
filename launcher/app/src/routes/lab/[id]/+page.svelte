@@ -1,6 +1,7 @@
 <script lang="ts">
   import { listen } from '@tauri-apps/api/event';
   import { openUrl } from '@tauri-apps/plugin-opener';
+  import DOMPurify from 'dompurify';
   import {
     ArrowLeft,
     Copy,
@@ -15,10 +16,10 @@
     Terminal,
     Users
   } from 'lucide-svelte';
+  import { marked } from 'marked';
   import { page } from '$app/state';
   import { api, type LabDetail, type SubmitResult } from '$lib/api';
   import DifficultyBadge from '$lib/components/DifficultyBadge.svelte';
-  import ProgressRing from '$lib/components/ProgressRing.svelte';
   import { copy, errorText, settings, toast } from '$lib/state.svelte';
 
   type Tab = 'scope' | 'accounts' | 'hints' | 'flags' | 'report' | 'solution';
@@ -36,6 +37,10 @@
   let resetArmed = $state(false);
   let giveUpArmed = $state(false);
   let logs = $state<string | null>(null);
+
+  // Markdown rendering (sanitized: community lab docs are not trusted).
+  const solutionHtml = $derived(solution ? DOMPurify.sanitize(marked.parse(solution, { async: false }) as string) : '');
+  const reportHtml = $derived(report ? DOMPurify.sanitize(marked.parse(report, { async: false }) as string) : '');
 
   const stateLabel = $derived(
     labState === 'running'
@@ -223,7 +228,12 @@
       </div>
     </div>
     <div class="head-right">
-      <ProgressRing value={detail.found} max={detail.bugs} size={52} />
+      <div class="progress-chip" title="Bugs found">
+        <span class="progress-text">{detail.found}/{detail.bugs}</span>
+        <div class="mini-bar">
+          <div class="mini-fill" style="width: {(detail.found / Math.max(1, detail.bugs)) * 100}%"></div>
+        </div>
+      </div>
       <div class="state">
         <span class="state-pill {labState.replace(' ', '-')}">{stateLabel}</span>
         <div class="actions">
@@ -403,7 +413,7 @@
         <button class="btn icon-wide" onclick={() => copy(report ?? '')}>
           <Copy size={13} /> Copy template
         </button>
-        <pre>{report}</pre>
+        <div class="markdown">{@html reportHtml}</div>
       {/if}
     {:else if tab === 'solution'}
       <h2><Lock size={16} /> Solution</h2>
@@ -424,7 +434,7 @@
           </button>
         {/if}
       {:else}
-        <pre>{solution}</pre>
+        <div class="markdown">{@html solutionHtml}</div>
       {/if}
     {/if}
   </section>
@@ -480,6 +490,35 @@
     display: flex;
     gap: 14px;
     align-items: center;
+  }
+  .progress-chip {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 90px;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+  }
+  .progress-text {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 11.5px;
+    color: var(--text-2);
+    text-align: center;
+  }
+  .mini-bar {
+    height: 5px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    overflow: hidden;
+  }
+  .mini-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 250ms ease-out;
   }
   .state {
     display: flex;
@@ -743,6 +782,83 @@
     white-space: pre-wrap;
     max-height: 420px;
     margin: 0;
+  }
+
+  /* Rendered markdown for the solution / report tabs. */
+  .markdown {
+    font-size: 13.5px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .markdown :global(h1) {
+    font-size: 20px;
+    margin: 0 0 10px;
+  }
+  .markdown :global(h2) {
+    font-size: 16px;
+    margin: 22px 0 8px;
+    padding-bottom: 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .markdown :global(h3) {
+    font-size: 14px;
+    margin: 16px 0 6px;
+  }
+  .markdown :global(p) {
+    margin: 8px 0;
+  }
+  .markdown :global(ul),
+  .markdown :global(ol) {
+    padding-left: 22px;
+    margin: 8px 0;
+  }
+  .markdown :global(li) {
+    margin-bottom: 4px;
+  }
+  .markdown :global(code) {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 1px 5px;
+    font-size: 0.92em;
+  }
+  .markdown :global(pre) {
+    max-height: none;
+    margin: 10px 0;
+  }
+  .markdown :global(pre code) {
+    background: none;
+    border: 0;
+    padding: 0;
+  }
+  .markdown :global(blockquote) {
+    margin: 10px 0;
+    padding: 6px 14px;
+    border-left: 3px solid var(--accent);
+    color: var(--text-2);
+    background: var(--surface-2);
+    border-radius: 0 8px 8px 0;
+  }
+  .markdown :global(a) {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .markdown :global(table) {
+    border-collapse: collapse;
+    margin: 10px 0;
+    font-size: 12.5px;
+  }
+  .markdown :global(th),
+  .markdown :global(td) {
+    border: 1px solid var(--border);
+    padding: 5px 9px;
+    text-align: left;
+  }
+  .markdown :global(hr) {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 18px 0;
   }
   .logs {
     margin-top: 14px;
