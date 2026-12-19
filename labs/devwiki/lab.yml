@@ -1,0 +1,46 @@
+id: devwiki
+name: DevWiki
+company: DevWiki Inc. (fictional)
+category: web
+difficulty: medium
+version: 1
+summary: Tiny internal notes wiki written in plain PHP and served by Apache.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18089
+    - http://devwiki.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18089 and devwiki.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - devwiki.bountylab.local
+
+accounts: []
+
+bugs:
+  - id: lfi-pages
+    title: The page parameter is included without confinement (LFI)
+    severity: high
+    cwe: CWE-98
+    points: 350
+    flag_hash: "a9882cf006b99a524e36ff0c538c51a72d3e8e43695b527805652ed958d8aec8"
+  - id: php-object-injection
+    title: The preferences cookie is unserialized (object injection to webshell)
+    severity: critical
+    cwe: CWE-502
+    points: 500
+    flag_hash: "dfebafa6eafa7e2b89426615c234088eeae03703d6a4105a40524a24138aa2b4"
+  - id: shell-command-injection
+    title: The notes search is pasted into a shell command
+    severity: critical
+    cwe: CWE-78
+    points: 450
+    flag_hash: "9a871981a60e95f3ebdb92cb48d32a35b232c6f7c2e4b471f740f707b2595d7d"
+
+hints:
+  - { bug: lfi-pages, text: "?page=home.php loads pages/home.php. What does ?page=../../secret/flag1.txt load?" }
+  - { bug: php-object-injection, text: "The prefs cookie is base64(serialize(...)). Which class gets cleaned up in __destruct, and what can it write?" }
+  - { bug: shell-command-injection, text: "The search runs grep with your text inside quotes. Close the quote and add another command." }

@@ -88,8 +88,9 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 | **DocDrop** | saas | hard | 3: file metadata IDOR (CWE-639), download path traversal (CWE-22), upload→plugin code execution (CWE-434) |
 | **NoteLocker** | saas | hard | 3: Jinja SSTI (CWE-1336), XXE (CWE-611), SSRF (CWE-918) |
 | **ChatterBox** | social | hard | 2: stored XSS executed by an admin bot (CWE-79), CSRF via a state-changing GET (CWE-352) |
+| **DevWiki** | web | medium | 3: local file inclusion (CWE-98), PHP object injection → webshell (CWE-502), command injection (CWE-78) |
 
-Coming soon: a PHP lab for mixed stacks and more community labs.
+More labs arrive through the signed index and community contributions.
 
 More labs arrive through `bountylab update` (the signed index) and community contributions.
 
@@ -110,6 +111,7 @@ cargo run -p bountylab-cli -- list              # scan labs/ and print the table
 ID          NAME        CATEGORY   DIFFICULTY  BUGS  POINTS
 booknest    BookNest    web        medium      0/3   1200
 chatterbox  ChatterBox  social     hard        0/2   900
+devwiki     DevWiki     web        medium      0/3   1300
 docdrop     DocDrop     saas       hard        0/3   1200
 hello       Hello Lab   web        easy        0/1   10
 notelocker  NoteLocker  saas       hard        0/3   1300
@@ -117,7 +119,7 @@ paynest     PayNest     fintech    medium      0/4   1700
 shopkart    ShopKart    ecommerce  hard        1/4   1550
 taskhive    TaskHive    saas       hard        0/3   1200
 
-8 lab(s), 9060 total points, 500 earned
+9 lab(s), 10360 total points, 500 earned
 ```
 
 ---
