@@ -1,0 +1,48 @@
+id: notelocker
+name: NoteLocker
+company: NoteLocker Inc. (fictional)
+category: saas
+difficulty: hard
+version: 1
+summary: Note-taking service with a greeting generator, an XML importer and a link preview.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18087
+    - http://notelocker.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18087 and notelocker.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - notelocker.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+  - { email: bob@test.local, password: "Bob#2026", role: user }
+
+bugs:
+  - id: ssti-greeting
+    title: The greeting generator renders user input as a Jinja template (SSTI)
+    severity: critical
+    cwe: CWE-1336
+    points: 500
+    flag_hash: "4e70534072b68ba29a654c5f4775df7d1c502555be0858befe2ff903b02fb5ab"
+  - id: xxe-import
+    title: XML import resolves external entities (XXE reads local files)
+    severity: high
+    cwe: CWE-611
+    points: 400
+    flag_hash: "8fe0d5a1bef16886206042afe493d7c9478b02d715794d41b04b6f3e86c62738"
+  - id: ssrf-preview
+    title: Link preview fetches any URL, including the internal admin service
+    severity: high
+    cwe: CWE-918
+    points: 400
+    flag_hash: "58fac3868e1b19f0421a09c8fdf6562164417dd8e28e87f3f9133c24a5dd1759"
+
+hints:
+  - { bug: ssti-greeting, text: "Your greeting is rendered server-side. What is {{ 7*7 }} ? Then look at what Jinja exposes in {{ ''.__class__ }}." }
+  - { bug: xxe-import, text: "The XML importer accepts a DOCTYPE. Can you define an entity that points at a file?" }
+  - { bug: ssrf-preview, text: "The preview fetches any http URL. What else listens on localhost inside the container?" }

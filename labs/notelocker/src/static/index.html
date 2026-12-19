@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NoteLocker</title>
+    <style>
+      body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; margin: 0; background: #f5f5f7; color: #1d1d1f; }
+      header { background: #fff; border-bottom: 1px solid #e5e5ea; padding: 14px 24px; font-weight: 700; }
+      header span { color: #0071e3; }
+      main { max-width: 760px; margin: 32px auto; padding: 0 16px; }
+      .card { background: #fff; border: 1px solid #e5e5ea; border-radius: 14px; padding: 20px; margin-bottom: 14px; }
+      h2 { font-size: 16px; margin: 0 0 10px; }
+      input, textarea { font: inherit; padding: 8px 12px; border: 1px solid #e5e5ea; border-radius: 10px; background: #f5f5f7; width: 100%; box-sizing: border-box; }
+      textarea { min-height: 70px; font-family: Consolas, monospace; font-size: 13px; }
+      button { font: inherit; padding: 8px 16px; border: 0; border-radius: 10px; background: #0071e3; color: #fff; cursor: pointer; margin-top: 8px; }
+      .muted { color: #6e6e73; font-size: 13px; }
+      pre { background: #f5f5f7; border: 1px solid #e5e5ea; border-radius: 10px; padding: 12px; overflow: auto; font-size: 12px; margin: 10px 0 0; white-space: pre-wrap; }
+      .row { display: flex; gap: 8px; flex-wrap: wrap; }
+    </style>
+  </head>
+  <body>
+    <header>Note<span>Locker</span></header>
+    <main>
+      <div class="card">
+        <h2>Sign in</h2>
+        <p class="muted">alice@test.local / Alice#2026 · bob@test.local / Bob#2026</p>
+        <input id="email" placeholder="email" />
+        <input id="password" placeholder="password" type="password" />
+        <button id="login">Sign in</button>
+        <pre id="login-out" hidden></pre>
+      </div>
+
+      <div class="card">
+        <h2>Your notes</h2>
+        <button id="notes">Load my notes</button>
+        <pre id="notes-out" hidden></pre>
+      </div>
+
+      <div class="card">
+        <h2>Greeting generator</h2>
+        <p class="muted">Templates like <code>Hello {{ name }}!</code></p>
+        <textarea id="template">Hello {{ name }}!</textarea>
+        <button id="greet">Render</button>
+        <pre id="greet-out" hidden></pre>
+      </div>
+
+      <div class="card">
+        <h2>Import notes (XML)</h2>
+        <textarea id="xml">&lt;note&gt;&lt;title&gt;Weekend&lt;/title&gt;&lt;body&gt;buy milk&lt;/body&gt;&lt;/note&gt;</textarea>
+        <button id="import">Import</button>
+        <pre id="import-out" hidden></pre>
+      </div>
+
+      <div class="card">
+        <h2>Link preview</h2>
+        <input id="url" value="http://127.0.0.1:8080/" />
+        <button id="preview">Preview</button>
+        <pre id="preview-out" hidden></pre>
+      </div>
+    </main>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const show = (el, value) => {
+        el.hidden = false;
+        el.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+      };
+      let token = '';
+      const headers = () => (token ? { Authorization: `Bearer ${token}` } : {});
+
+      $('login').addEventListener('click', async () => {
+        const response = await fetch('/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: $('email').value, password: $('password').value })
+        });
+        const data = await response.json();
+        if (data.token) token = data.token;
+        show($('login-out'), data);
+      });
+
+      $('notes').addEventListener('click', async () => {
+        show($('notes-out'), await (await fetch('/api/notes', { headers: headers() })).json());
+      });
+
+      $('greet').addEventListener('click', async () => {
+        const response = await fetch('/api/greeting', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ template: $('template').value })
+        });
+        show($('greet-out'), await response.json());
+      });
+
+      $('import').addEventListener('click', async () => {
+        const response = await fetch('/api/import', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/xml' },
+          body: $('xml').value
+        });
+        show($('import-out'), await response.json());
+      });
+
+      $('preview').addEventListener('click', async () => {
+        const response = await fetch(`/api/preview?url=${encodeURIComponent($('url').value)}`);
+        show($('preview-out'), await response.json());
+      });
+    </script>
+  </body>
+</html>
