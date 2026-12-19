@@ -90,6 +90,7 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 | **ChatterBox** | social | hard | 2: stored XSS executed by an admin bot (CWE-79), CSRF via a state-changing GET (CWE-352) |
 | **DevWiki** | web | medium | 3: local file inclusion (CWE-98), PHP object injection → webshell (CWE-502), command injection (CWE-78) |
 | **TokenTavern** | saas | hard | 3: alg=none accepted (CWE-347), `kid` path traversal (CWE-22), `jku` header trust (CWE-347) |
+| **UserFirst** | saas | medium | 3: user-object BOLA (CWE-639), excessive data exposure (CWE-213), mass assignment to admin (CWE-915) |
 
 More labs arrive through the signed index and community contributions.
 
@@ -120,8 +121,9 @@ paynest      PayNest      fintech    medium      0/4   1700
 shopkart     ShopKart     ecommerce  hard        1/4   1550
 taskhive     TaskHive     saas       hard        0/3   1200
 tokentavern  TokenTavern  saas       hard        0/3   1500
+userfirst    UserFirst    saas       medium      0/3   1200
 
-10 lab(s), 11860 total points, 500 earned
+11 lab(s), 13060 total points, 500 earned
 ```
 
 ---

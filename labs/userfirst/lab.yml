@@ -1,0 +1,48 @@
+id: userfirst
+name: UserFirst
+company: UserFirst Inc. (fictional)
+category: saas
+difficulty: medium
+version: 1
+summary: Small user API with profiles, an update endpoint and a user list.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18091
+    - http://userfirst.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18091 and userfirst.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - userfirst.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+  - { email: bob@test.local, password: "Bob#2026", role: user }
+
+bugs:
+  - id: bola-user-objects
+    title: User detail endpoint has no ownership check (reads other users' API keys)
+    severity: high
+    cwe: CWE-639
+    points: 350
+    flag_hash: "d85a64a2b6b77c9c2bbf21ed4b56fab054420fc109f56cfddf7e140b3bfc486c"
+  - id: excessive-data-exposure
+    title: The user list returns every internal field (API keys, notes)
+    severity: high
+    cwe: CWE-213
+    points: 350
+    flag_hash: "53711a978a8f85ad1500a2799620123baeed23d6a885a8c2d8937b3ee50347c3"
+  - id: mass-assignment-role
+    title: The profile update merges the whole body (set your own role to admin)
+    severity: critical
+    cwe: CWE-915
+    points: 500
+    flag_hash: "a7189b97fac30144dd4352fbe087feb0ba86ac38012e50b40f81cf347141ecac"
+
+hints:
+  - { bug: bola-user-objects, text: "You are user 1. What does GET /api/users/2 return?" }
+  - { bug: excessive-data-exposure, text: "GET /api/users lists everyone. Which fields should never leave the server?" }
+  - { bug: mass-assignment-role, text: "PUT /api/users/me copies the whole JSON body onto your record. Which field does /api/admin/flag check?" }
