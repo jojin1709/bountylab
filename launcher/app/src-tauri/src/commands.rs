@@ -395,7 +395,7 @@ pub async fn start_lab(app: AppHandle, labs_dir: String, id: String) -> Result<S
         "start",
         "building and starting containers (the first run may pull images)",
     );
-    docker::compose_up(&compose_file, &project, true).map_err(err)?;
+    docker::compose_up(&compose_file, &project, true, false).map_err(err)?;
 
     emit(&app, "start", "waiting for containers");
     let containers = docker::project_containers(&project).await.map_err(err)?;
@@ -430,7 +430,7 @@ pub async fn reset_lab(app: AppHandle, labs_dir: String, id: String) -> Result<S
     emit(&app, "reset", "wiping data");
     docker::compose_down(&compose_file, &project, true).map_err(err)?;
     emit(&app, "reset", "rebuilding and starting");
-    docker::compose_up(&compose_file, &project, true).map_err(err)?;
+    docker::compose_up(&compose_file, &project, true, true).map_err(err)?;
     let containers = docker::project_containers(&project).await.map_err(err)?;
     let state = docker::derive_state(&containers);
     emit(&app, "reset", &format!("'{}' is {state}", lab.name));
@@ -585,7 +585,7 @@ pub async fn hosts_add(labs_dir: String) -> Result<String, String> {
     }
 
     let caddyfile = proxy::write_caddyfile(&dir, &routes).map_err(err)?;
-    docker::compose_up(&proxy::proxy_compose(&dir), proxy::PROXY_PROJECT, false).map_err(err)?;
+    docker::compose_up(&proxy::proxy_compose(&dir), proxy::PROXY_PROJECT, false, false).map_err(err)?;
     Ok(format!(
         "{} hostname(s) routed via {}",
         routes.len(),

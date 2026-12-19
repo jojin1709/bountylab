@@ -117,7 +117,8 @@ app.post('/api/report', async (req, res) => {
 });
 
 app.use('/static', express.static(`${__dirname}/public`));
+app.get('/', (req, res) => res.sendFile(`${__dirname}/public/index.html`));
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`snippetly on :${PORT} (js flag: ${FLAGS.js})`);
+  console.log(`snippetly on :${PORT}`);
 });

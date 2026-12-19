@@ -78,6 +78,7 @@
 | **MongoNest** | saas | medium | 3: NoSQL login bypass (CWE-943), search operator injection (CWE-943), note IDOR (CWE-639) |
 | **Inboxly** | saas | medium | 1: host-header password-reset poisoning (CWE-640/644) |
 | **Snippetly** | web | medium | 2: reflected XSS in search (CWE-79), admin key in the JS bundle (CWE-540) |
+| **NewsByte** | web | hard | 1: cache poisoning via X-Forwarded-Host → admin bot XSS (CWE-525) |
 
 More labs arrive through `bountylab update` (the signed index) and community contributions.
 
@@ -105,6 +106,7 @@ docdrop      DocDrop      saas       hard        0/3   1200
 hello        Hello Lab    web        easy        0/1   10
 inboxly      Inboxly      saas       medium      0/1   600
 mongonest    MongoNest    saas       medium      0/3   1200
+newsbyte     NewsByte     web        hard        0/1   600
 notelocker   NoteLocker   saas       hard        0/3   1300
 paynest      PayNest      fintech    medium      0/4   1700
 shopkart     ShopKart     ecommerce  hard        1/4   1550
@@ -113,7 +115,7 @@ taskhive     TaskHive     saas       hard        0/3   1200
 tokentavern  TokenTavern  saas       hard        0/3   1500
 userfirst    UserFirst    saas       medium      0/3   1200
 
-16 lab(s), 18010 total points, 500 earned
+17 lab(s), 18610 total points, 500 earned
 ```
 
 ---

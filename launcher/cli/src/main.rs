@@ -512,7 +512,7 @@ async fn start(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
         tick(),
         lab.name.bold()
     );
-    docker::compose_up(&compose_file, &project, true)?;
+    docker::compose_up(&compose_file, &project, true, false)?;
     report_running(&lab, &project).await
 }
 
@@ -590,7 +590,8 @@ async fn reset(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
         lab.name.bold()
     );
     docker::compose_down(&compose_file, &project, true)?;
-    docker::compose_up(&compose_file, &project, true)?;
+    // Force-recreate so compose-file changes are picked up by a reset.
+    docker::compose_up(&compose_file, &project, true, true)?;
     report_running(&lab, &project).await
 }
 
@@ -682,7 +683,7 @@ async fn hosts_add(labs_dir: &Path, yes: bool) -> anyhow::Result<()> {
     let caddyfile = proxy::write_caddyfile(labs_dir, &routes)?;
     println!("{} proxy config: {}", tick(), caddyfile.display());
 
-    docker::compose_up(&proxy_compose, proxy::PROXY_PROJECT, false)?;
+    docker::compose_up(&proxy_compose, proxy::PROXY_PROJECT, false, false)?;
 
     println!();
     println!("{} hostnames are live:", tick());

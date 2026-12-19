@@ -1,0 +1,33 @@
+id: newsbyte
+name: NewsByte
+company: NewsByte Inc. (fictional)
+category: web
+difficulty: hard
+version: 1
+summary: News site behind a naive page cache, with an admin bot that reads the homepage.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18097
+    - http://newsbyte.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18097 and newsbyte.bountylab.local
+    - denial of service, social engineering, physical attacks
+    - hacking the bot's browser itself
+
+hosts:
+  - newsbyte.bountylab.local
+
+accounts: []
+
+bugs:
+  - id: cache-poisoning-host
+    title: The page cache key ignores headers, so X-Forwarded-Host poisons the cached HTML
+    severity: critical
+    cwe: CWE-525
+    points: 600
+    flag_hash: "59f4540c7ffd6cbce2f363466ee554caeb5f4b24d9d2ce75bef2371803b67e38"
+
+hints:
+  - { bug: cache-poisoning-host, text: "The page is cached by path only (X-Cache: HIT tells you). Which header ends up in the cached HTML? Send X-Forwarded-Host with a path and check /debug/cache." }

@@ -222,12 +222,22 @@ fn compose_command(compose_file: &Path, project: &str) -> Command {
     cmd
 }
 
-/// `docker compose up -d [--build]` for a lab project.
-pub fn compose_up(compose_file: &Path, project: &str, build: bool) -> Result<(), LabError> {
+/// `docker compose up -d [--build]` for a lab project. With
+/// `force_recreate`, containers are replaced even when only their config
+/// changed (what `reset` wants).
+pub fn compose_up(
+    compose_file: &Path,
+    project: &str,
+    build: bool,
+    force_recreate: bool,
+) -> Result<(), LabError> {
     let mut cmd = compose_command(compose_file, project);
     cmd.arg("up").arg("-d");
     if build {
         cmd.arg("--build");
+    }
+    if force_recreate {
+        cmd.arg("--force-recreate");
     }
     run_compose(cmd)
 }
