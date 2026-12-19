@@ -75,6 +75,7 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 | **Hello Lab** | web | easy | 1: information disclosure (CWE-200) |
 | **PayNest** | fintech | medium | 4: IDOR (CWE-639), JWT confusion (CWE-347), transfer race (CWE-362), reset-token IDOR (CWE-639) |
 | **ShopKart** | ecommerce | hard | 4: order IDOR (CWE-639), SSRF (CWE-918), path traversal (CWE-22), prototype pollution (CWE-1321) |
+| **BookNest** | web | medium | 3: SQL injection in search (CWE-89), SQL injection login bypass (CWE-89), order IDOR (CWE-639) |
 
 More labs arrive through `bountylab update` (the signed index) and community contributions.
 
@@ -93,11 +94,12 @@ cargo run -p bountylab-cli -- list              # scan labs/ and print the table
 
 ```text
 ID        NAME       CATEGORY   DIFFICULTY  BUGS  POINTS
+booknest  BookNest   web        medium      0/3   1200
 hello     Hello Lab  web        easy        0/1   10
 paynest   PayNest    fintech    medium      0/4   1700
 shopkart  ShopKart   ecommerce  hard        0/4   1550
 
-3 lab(s), 3260 total points, 0 earned
+4 lab(s), 4460 total points, 0 earned
 ```
 
 ---
@@ -112,6 +114,7 @@ shopkart  ShopKart   ecommerce  hard        0/4   1550
 | `bountylab start <lab>` | Pull images, start containers, print scope + URLs | ✅ |
 | `bountylab stop <lab>` / `reset <lab>` | Stop containers / wipe data and restart fresh | ✅ |
 | `bountylab logs <lab>` | Recent container logs | ✅ |
+| `bountylab dev <lab>` | Start a lab and open it in your browser | ✅ |
 | `bountylab hint <lab>` | Reveal the next hint (one at a time) | ✅ |
 | `bountylab submit <lab> <flag>` | Verify a flag (SHA-256), award points | ✅ |
 | `bountylab solution <lab>` | Unlock the writeup after all bugs are found | ✅ |
