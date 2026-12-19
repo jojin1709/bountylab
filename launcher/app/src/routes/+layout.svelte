@@ -74,7 +74,7 @@
           <div class="status-sub">127.0.0.1</div>
         </div>
       </div>
-      <span class="version">v0.1.10</span>
+      <span class="version">v0.1.11</span>
     </div>
   </aside>
 
