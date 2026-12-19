@@ -80,6 +80,7 @@
 | **Snippetly** | web | medium | 2: reflected XSS in search (CWE-79), admin key in the JS bundle (CWE-540) |
 | **NewsByte** | web | hard | 1: cache poisoning via X-Forwarded-Host → admin bot XSS (CWE-525) |
 | **SocketChat** | social | medium | 2: WebSocket channel without authorization (CWE-862), DM channel IDOR (CWE-639) |
+| **MailForge** | saas | hard | 3: EJS SSTI (CWE-1336), node-serialize cookie RCE (CWE-502), template IDOR (CWE-639) |
 
 More labs arrive through `bountylab update` (the signed index) and community contributions.
 
@@ -106,6 +107,7 @@ devwiki      DevWiki      web        medium      0/3   1300
 docdrop      DocDrop      saas       hard        0/3   1200
 hello        Hello Lab    web        easy        0/1   10
 inboxly      Inboxly      saas       medium      0/1   600
+mailforge    MailForge    saas       hard        0/3   1300
 mongonest    MongoNest    saas       medium      0/3   1200
 newsbyte     NewsByte     web        hard        0/1   600
 notelocker   NoteLocker   saas       hard        0/3   1300
@@ -117,7 +119,7 @@ taskhive     TaskHive     saas       hard        0/3   1200
 tokentavern  TokenTavern  saas       hard        0/3   1500
 userfirst    UserFirst    saas       medium      0/3   1200
 
-18 lab(s), 19410 total points, 500 earned
+19 lab(s), 20710 total points, 500 earned
 ```
 
 ---

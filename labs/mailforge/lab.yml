@@ -1,0 +1,48 @@
+id: mailforge
+name: MailForge
+company: MailForge Inc. (fictional)
+category: saas
+difficulty: hard
+version: 1
+summary: Email template designer - EJS previews, saved templates and a preferences cookie.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18099
+    - http://mailforge.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18099 and mailforge.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - mailforge.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+  - { email: bob@test.local, password: "Bob#2026", role: user }
+
+bugs:
+  - id: ejs-ssti
+    title: The preview renders user input as an EJS template (server-side code execution)
+    severity: critical
+    cwe: CWE-1336
+    points: 500
+    flag_hash: "d323e19261132e6ed76d6999cc93cefe0739a9d1b41b6ed942728bd7a6211f6e"
+  - id: node-serialize-cookie
+    title: The preferences cookie is unserialized with node-serialize (function execution)
+    severity: critical
+    cwe: CWE-502
+    points: 500
+    flag_hash: "5c2e6d9bb8ccb1065adcdc57c5040922ce3713f650ea38b6a76432eef4588d71"
+  - id: template-idor
+    title: Saved template detail has no ownership check
+    severity: high
+    cwe: CWE-639
+    points: 300
+    flag_hash: "f2c991c9a0494065f29e28a2fe1728b9287b23762fd888dda06fd6d2e2e7919b"
+
+hints:
+  - { bug: ejs-ssti, text: "EJS runs <%= anything %> as JavaScript. What global objects can you reach from there?" }
+  - { bug: node-serialize-cookie, text: "The prefs cookie is a serialized object. node-serialize has a known trick: a value like _$$ND_FUNC$$_function(){...}() gets executed." }
+  - { bug: template-idor, text: "You own templates 1 and 3. What is template 2?" }

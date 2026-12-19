@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MailForge</title>
+    <style>
+      body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; margin: 0; background: #f5f5f7; color: #1d1d1f; }
+      header { background: #fff; border-bottom: 1px solid #e5e5ea; padding: 14px 24px; font-weight: 700; }
+      header span { color: #ff8a1f; }
+      main { max-width: 760px; margin: 28px auto; padding: 0 16px; }
+      .card { background: #fff; border: 1px solid #e5e5ea; border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+      h2 { font-size: 15px; margin: 0 0 10px; }
+      textarea { width: 100%; min-height: 90px; font-family: Consolas, monospace; font-size: 13px; padding: 8px; border-radius: 10px; border: 1px solid #e5e5ea; background: #f5f5f7; box-sizing: border-box; }
+      input { font: inherit; padding: 8px 12px; border: 1px solid #e5e5ea; border-radius: 10px; background: #f5f5f7; width: 60%; }
+      button { font: inherit; padding: 8px 16px; border: 0; border-radius: 10px; background: #ff8a1f; color: #1b1b1b; font-weight: 600; cursor: pointer; margin-top: 6px; }
+      pre { background: #f5f5f7; border: 1px solid #e5e5ea; border-radius: 10px; padding: 12px; font-size: 12px; overflow: auto; white-space: pre-wrap; }
+      .muted { color: #6e6e73; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <header>Mail<span>Forge</span></header>
+    <main>
+      <div class="card">
+        <h2>Template preview</h2>
+        <p class="muted">EJS template + JSON data</p>
+        <textarea id="template">&lt;p&gt;Hello &lt;%= user %&gt;&lt;/p&gt;</textarea>
+        <input id="data" value='{"user":"friend"}' />
+        <button id="preview">Render</button>
+        <pre id="preview-out" hidden></pre>
+      </div>
+
+      <div class="card">
+        <h2>Saved templates</h2>
+        <div>
+          <input id="template-id" value="1" style="width: 80px" />
+          <button id="load">Load</button>
+        </div>
+        <pre id="template-out" hidden></pre>
+      </div>
+
+      <div class="card">
+        <h2>Preferences</h2>
+        <div>
+          <input id="theme" value="light" style="width: 120px" />
+          <button id="save">Save</button>
+        </div>
+        <pre id="prefs-out" hidden></pre>
+      </div>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const show = (el, value) => {
+        el.hidden = false;
+        el.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+      };
+
+      $('preview').addEventListener('click', async () => {
+        let data = {};
+        try { data = JSON.parse($('data').value); } catch {}
+        show($('preview-out'), await (await fetch('/api/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ template: $('template').value, data })
+        })).json());
+      });
+
+      $('load').addEventListener('click', async () => {
+        show($('template-out'), await (await fetch(`/api/templates/${$('template-id').value}`)).json());
+      });
+
+      $('save').addEventListener('click', async () => {
+        show($('prefs-out'), await (await fetch('/api/prefs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ theme: $('theme').value })
+        })).json());
+      });
+    </script>
+  </body>
+</html>
