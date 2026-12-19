@@ -1,0 +1,48 @@
+id: tokentavern
+name: TokenTavern
+company: TokenTavern Inc. (fictional)
+category: saas
+difficulty: hard
+version: 1
+summary: Session service with three admin panels, three token-verification middlewares and three mistakes.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18090
+    - http://tokentavern.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18090 and tokentavern.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - tokentavern.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+  - { email: bob@test.local, password: "Bob#2026", role: user }
+
+bugs:
+  - id: alg-none
+    title: The legacy panel accepts alg "none" (unsigned tokens)
+    severity: critical
+    cwe: CWE-347
+    points: 400
+    flag_hash: "935b1a4dd190172233a8d8e82305818805394f7d93fb032c37a82fb27d4f9400"
+  - id: kid-traversal
+    title: The kid header selects the HMAC key file (path traversal)
+    severity: critical
+    cwe: CWE-22
+    points: 500
+    flag_hash: "4c277cf375c7675afcec1d1f7a085c60f68d84929648d79d1abfe6d1e74d2e94"
+  - id: jku-trust
+    title: The SSO panel trusts the jku header and fetches any JWKS URL
+    severity: critical
+    cwe: CWE-347
+    points: 600
+    flag_hash: "57d63539d6cbc00036db1e24bd2a46eb7d5d223e413c889acda8e75a4d474f72"
+
+hints:
+  - { bug: alg-none, text: "Decode your token (base64url). What happens if you change alg to none and drop the signature?" }
+  - { bug: kid-traversal, text: "kid names a file that becomes the HMAC secret. Is it confined to keys/? What file do you know the content of?" }
+  - { bug: jku-trust, text: "The billing panel fetches whatever jku URL the token names. You can upload JSON at /api/uploads - host your own JWKS there." }
