@@ -1,0 +1,14 @@
+{
+  "name": "dirvault-app",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DirVault LDAP directory portal (intentionally vulnerable lab)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "ldapjs": "^3.0.7"
+  }
+}

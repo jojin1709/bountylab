@@ -1,0 +1,41 @@
+id: dirvault
+name: DirVault
+company: DirVault Inc. (fictional)
+category: saas
+difficulty: medium
+version: 1
+summary: LDAP directory portal - a login form and a people search over a real LDAP server.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18100
+    - http://dirvault.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18100 and dirvault.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - dirvault.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+  - { email: bob@test.local, password: "Bob#2026", role: user }
+
+bugs:
+  - id: ldap-login-bypass
+    title: The login filter is concatenated, so a wildcard logs you in as admin
+    severity: critical
+    cwe: CWE-90
+    points: 500
+    flag_hash: "7d4171915caf54369a0dd53ddc70ac7376a00983b31df7927f22cffc0177e6e5"
+  - id: ldap-search-injection
+    title: The people search lets you match any attribute (admin description leaks)
+    severity: high
+    cwe: CWE-90
+    points: 400
+    flag_hash: "eb44440d054b83f3d5ee5113365c7399aeecc8f4709589cea9fd8e4b8ca5ee4d"
+
+hints:
+  - { bug: ldap-login-bypass, text: "The filter is (&(uid=USER)(userPassword=PASS)). What if USER is * ?" }
+  - { bug: ldap-search-injection, text: "The search wraps your text in stars: (uid=*INPUT*). What does an extra star or a parentheses group match?" }
