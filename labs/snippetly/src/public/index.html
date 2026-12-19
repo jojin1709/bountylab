@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Snippetly</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <header><a href="/">Snippet<span>ly</span></a></header>
+    <main>
+      <h2>Public snippets</h2>
+      <p id="hash-name"></p>
+      <ul id="list"></ul>
+
+      <h2>Search</h2>
+      <form action="/search" method="GET">
+        <input name="q" placeholder="search snippets…" />
+        <button>Search</button>
+      </form>
+    </main>
+    <script src="/static/app.js"></script>
+  </body>
+</html>

@@ -32,7 +32,6 @@
   <a href="https://jojin1709.github.io/bountylab/">Website</a> ·
   <a href="docs/lab-format.md">Lab format</a> ·
   <a href="docs/writing-a-lab.md">Write a lab</a> ·
-  <a href="AGENTS.md">Roadmap</a> ·
   <a href="CONTRIBUTING.md">Contributing</a> ·
   <a href="https://github.com/jojin1709/bountylab/issues">Issues</a>
 </p>
@@ -57,23 +56,6 @@
 
 ---
 
-## Status
-
-Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan.
-
-| Phase | Feature | Status |
-| --- | --- | --- |
-| 0 | Repo setup, toolchain | ✅ done |
-| 1 | Core crate, `lab.yml` format, `bountylab list` | ✅ done |
-| 2 | Docker control (`doctor`, `start`, `stop`, `reset`, `info`) | ✅ done, tested live |
-| 3 | First real lab: **PayNest** (fintech, 4 bugs) | ✅ done, all 4 bugs exploited live |
-| 4 | `*.bountylab.local` hostnames + Burp helper | ✅ done, tested live |
-| 5 | Hints, flag submission, progress & points | ✅ done |
-| 6 | Signed lab updates + GitHub Actions / GHCR | ✅ done |
-| 7 | Desktop app (Tauri 2 + Svelte 5) | ✅ done |
-| 8 | Website (SvelteKit) | ✅ deployed to GitHub Pages |
-| 9 | Installer, security review, release | ✅ done |
-
 ---
 
 ## Labs
@@ -95,6 +77,7 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 | **CouponKart** | ecommerce | medium | 3: negative cart quantity (CWE-840), client-sent checkout price (CWE-602), coupon race (CWE-362) |
 | **MongoNest** | saas | medium | 3: NoSQL login bypass (CWE-943), search operator injection (CWE-943), note IDOR (CWE-639) |
 | **Inboxly** | saas | medium | 1: host-header password-reset poisoning (CWE-640/644) |
+| **Snippetly** | web | medium | 2: reflected XSS in search (CWE-79), admin key in the JS bundle (CWE-540) |
 
 More labs arrive through `bountylab update` (the signed index) and community contributions.
 
@@ -125,11 +108,12 @@ mongonest    MongoNest    saas       medium      0/3   1200
 notelocker   NoteLocker   saas       hard        0/3   1300
 paynest      PayNest      fintech    medium      0/4   1700
 shopkart     ShopKart     ecommerce  hard        1/4   1550
+snippetly    Snippetly    web        medium      0/2   750
 taskhive     TaskHive     saas       hard        0/3   1200
 tokentavern  TokenTavern  saas       hard        0/3   1500
 userfirst    UserFirst    saas       medium      0/3   1200
 
-15 lab(s), 17260 total points, 500 earned
+16 lab(s), 18010 total points, 500 earned
 ```
 
 ---
@@ -231,7 +215,7 @@ Standing on the shoulders of:
 BountyLab's launcher is **MIT** — see [LICENSE](LICENSE). Lab content is for **educational use only**.
 
 - [LICENSE](LICENSE) · [DISCLAIMER.md](DISCLAIMER.md) (no warranty, no liability) · [PRIVACY.md](PRIVACY.md) · [TERMS.md](TERMS.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [SUPPORT.md](SUPPORT.md) · [CHANGELOG.md](CHANGELOG.md)
-- [AGENTS.md](AGENTS.md) (roadmap & build rules) · [CONTRIBUTING.md](CONTRIBUTING.md) · [docs/lab-format.md](docs/lab-format.md) · [docs/writing-a-lab.md](docs/writing-a-lab.md)
+- [AGENTS.md](AGENTS.md) (internal build brief) · [CONTRIBUTING.md](CONTRIBUTING.md) · [docs/lab-format.md](docs/lab-format.md) · [docs/writing-a-lab.md](docs/writing-a-lab.md)
 
 <p align="center">
   <sub>Developed by <strong>JOJIN JOHN</strong> · <a href="mailto:jojinn1709@gmail.com">jojinn1709@gmail.com</a> · All companies and programs in labs are fictional. Not affiliated with any bug bounty platform.</sub>

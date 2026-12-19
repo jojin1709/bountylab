@@ -1,0 +1,41 @@
+id: snippetly
+name: Snippetly
+company: Snippetly Inc. (fictional)
+category: web
+difficulty: medium
+version: 1
+summary: Code snippet sharing site with a search box, a hash router, an admin bot and a JS bundle.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18096
+    - http://snippetly.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18096 and snippetly.bountylab.local
+    - denial of service, social engineering, physical attacks
+    - hacking the bot's browser itself
+
+hosts:
+  - snippetly.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+
+bugs:
+  - id: reflected-xss-search
+    title: The search term is reflected into the HTML unescaped
+    severity: high
+    cwe: CWE-79
+    points: 450
+    flag_hash: "9bf54a9296f9d2d802af894d887637eceaa00c9a904086d18de69f42ca348988"
+  - id: secret-in-js-bundle
+    title: The frontend bundle ships an admin API key
+    severity: medium
+    cwe: CWE-540
+    points: 300
+    flag_hash: "00c3de0c2eede2202bafc6f190cb295f58f2e1925c4e7fd6f13f2a8b66bda7f2"
+
+hints:
+  - { bug: reflected-xss-search, text: "Search for something and look at the page source. The term appears inside <h2>. What happens with <img src=x onerror=…>? Report the URL to the admin bot." }
+  - { bug: secret-in-js-bundle, text: "View source, then open /static/app.js. What is ADMIN_API_KEY?" }
