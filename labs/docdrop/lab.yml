@@ -1,0 +1,48 @@
+id: docdrop
+name: DocDrop
+company: DocDrop Inc. (fictional)
+category: saas
+difficulty: hard
+version: 1
+summary: Team file sharing with an upload API, a download endpoint and a thumbnail pipeline.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18086
+    - http://docdrop.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18086 and docdrop.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - docdrop.bountylab.local
+
+accounts:
+  - { email: alice@test.local, password: "Alice#2026", role: user }
+  - { email: bob@test.local, password: "Bob#2026", role: user }
+
+bugs:
+  - id: file-metadata-idor
+    title: File metadata endpoint has no ownership check
+    severity: high
+    cwe: CWE-639
+    points: 300
+    flag_hash: "75922a72ed941e92dd331a3ca25232e81fd0ca1ff8efb88fd0b2b9560c5a1447"
+  - id: download-traversal
+    title: Download endpoint escapes its upload folder
+    severity: high
+    cwe: CWE-22
+    points: 400
+    flag_hash: "f3824efaf1d9f02f2dd70e2365ec7cbd37ad33b83e802bc79dea36727ab3a050"
+  - id: plugin-upload-rce
+    title: Unrestricted upload lands in a folder the preview pipeline executes
+    severity: critical
+    cwe: CWE-434
+    points: 500
+    flag_hash: "15a09b68cc2d52ac81a0b620564d1aa15d77a72ea542d3011fbd66f4a7a41128"
+
+hints:
+  - { bug: file-metadata-idor, text: "You list your own files. Does the detail endpoint care whose file id you ask for?" }
+  - { bug: download-traversal, text: "The name is joined onto the uploads folder. What does ../ do?" }
+  - { bug: plugin-upload-rce, text: "Uploads accept any type and the preview pipeline requires every .js in plugins/. Where do your uploads end up?" }
