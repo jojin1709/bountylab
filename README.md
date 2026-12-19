@@ -91,12 +91,9 @@ Pre-alpha, built phase by phase — see [AGENTS.md](AGENTS.md) for the full plan
 | **DevWiki** | web | medium | 3: local file inclusion (CWE-98), PHP object injection → webshell (CWE-502), command injection (CWE-78) |
 | **TokenTavern** | saas | hard | 3: alg=none accepted (CWE-347), `kid` path traversal (CWE-22), `jku` header trust (CWE-347) |
 | **UserFirst** | saas | medium | 3: user-object BOLA (CWE-639), excessive data exposure (CWE-213), mass assignment to admin (CWE-915) |
-
 | **CloudCorp** | saas | hard | 3: OAuth redirect_uri prefix bypass (CWE-601), scope escalation (CWE-269), invoice IDOR (CWE-639) |
 | **CouponKart** | ecommerce | medium | 3: negative cart quantity (CWE-840), client-sent checkout price (CWE-602), coupon race (CWE-362) |
 | **MongoNest** | saas | medium | 3: NoSQL login bypass (CWE-943), search operator injection (CWE-943), note IDOR (CWE-639) |
-
-More labs arrive through the signed index and community contributions.
 
 More labs arrive through `bountylab update` (the signed index) and community contributions.
 
