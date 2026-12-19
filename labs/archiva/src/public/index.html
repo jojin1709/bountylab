@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Archiva</title>
+    <style>
+      body { font-family: -apple-system, 'Segoe UI', system-ui, sans-serif; margin: 0; background: #f5f5f7; color: #1d1d1f; }
+      header { background: #fff; border-bottom: 1px solid #e5e5ea; padding: 14px 24px; font-weight: 700; }
+      header span { color: #0071e3; }
+      main { max-width: 720px; margin: 28px auto; padding: 0 16px; }
+      .card { background: #fff; border: 1px solid #e5e5ea; border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+      h2 { font-size: 15px; margin: 0 0 10px; }
+      button { font: inherit; padding: 8px 16px; border: 0; border-radius: 10px; background: #0071e3; color: #fff; cursor: pointer; }
+      pre { background: #f5f5f7; border: 1px solid #e5e5ea; border-radius: 10px; padding: 12px; font-size: 12px; overflow: auto; white-space: pre-wrap; }
+      .muted { color: #6e6e73; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <header>Arch<span>iva</span></header>
+    <main>
+      <div class="card">
+        <h2>Import documents</h2>
+        <p class="muted">Upload a zip; it is extracted under <code>/docs/&lt;batch&gt;/</code>.</p>
+        <form id="import-form">
+          <input id="archive" type="file" accept=".zip" />
+          <button type="submit">Import</button>
+        </form>
+        <pre id="import-out" hidden></pre>
+      </div>
+      <div class="card">
+        <h2>Preview worker</h2>
+        <p class="muted">Runs every job script in the jobs folder.</p>
+        <button id="run">Run jobs</button>
+        <pre id="jobs-out" hidden></pre>
+      </div>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const show = (el, value) => {
+        el.hidden = false;
+        el.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+      };
+
+      $('import-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!$('archive').files.length) return;
+        const body = new FormData();
+        body.append('archive', $('archive').files[0]);
+        show($('import-out'), await (await fetch('/api/import', { method: 'POST', body })).json());
+      });
+
+      $('run').addEventListener('click', async () => {
+        show($('jobs-out'), await (await fetch('/api/jobs/run', { method: 'POST' })).json());
+      });
+    </script>
+  </body>
+</html>

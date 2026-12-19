@@ -1,0 +1,32 @@
+id: archiva
+name: Archiva
+company: Archiva Inc. (fictional)
+category: saas
+difficulty: medium
+version: 1
+summary: Document archive - import a zip and a preview worker runs the extracted jobs.
+source: official
+
+scope:
+  in:
+    - http://127.0.0.1:18102
+    - http://archiva.bountylab.local
+  out:
+    - anything outside 127.0.0.1:18102 and archiva.bountylab.local
+    - denial of service, social engineering, physical attacks
+
+hosts:
+  - archiva.bountylab.local
+
+accounts: []
+
+bugs:
+  - id: zip-slip-rce
+    title: Zip entries escape the extraction folder into an executed jobs directory
+    severity: critical
+    cwe: CWE-22
+    points: 600
+    flag_hash: "2500ec7f12f3aaf1f4cc48ad6525bb31ef37305d4a99edc68d4cdddb05755f9d"
+
+hints:
+  - { bug: zip-slip-rce, text: "The importer joins entry.entryName onto /app/docs/<batch>/ with no containment check. Where does ../../jobs/evil.js land? The preview worker requires every .js in jobs/." }
