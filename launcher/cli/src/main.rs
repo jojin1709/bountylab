@@ -859,6 +859,10 @@ async fn report_running(lab: &Lab, project: &str) -> anyhow::Result<()> {
         "\n{}",
         "Stop with `bountylab stop`, wipe with `bountylab reset`.".dimmed()
     );
+    println!(
+        "{}",
+        "Next: `bountylab submit <lab> <flag>` for found flags, `bountylab hint <lab>` for nudges, `bountylab solution <lab>` for the writeup.".dimmed()
+    );
     Ok(())
 }
 

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { marked } from 'marked';
 
 const DOCS = [
+  { file: 'playing-a-lab.md', title: 'Playing a lab' },
   { file: 'lab-format.md', title: 'Lab format' },
   { file: 'writing-a-lab.md', title: 'Writing a lab' },
   { file: 'publishing-labs.md', title: 'Publishing & updates' },

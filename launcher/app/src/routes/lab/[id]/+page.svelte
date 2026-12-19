@@ -254,6 +254,13 @@
     </div>
   </header>
 
+  <div class="how-to" aria-label="How to play">
+    <span><b>1</b> Start</span>
+    <span><b>2</b> Open a scope URL</span>
+    <span><b>3</b> Find bugs</span>
+    <span><b>4</b> Submit flags</span>
+  </div>
+
   {#if progressMsg}
     <div class="progress-note">
       <span class="spinner"></span>
@@ -556,6 +563,30 @@
     font-size: 13px;
     color: var(--text-2);
     margin-bottom: 12px;
+  }
+  .how-to {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin: 0 0 14px;
+    font-size: 12.5px;
+    color: var(--text-2);
+  }
+  .how-to span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .how-to b {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 10px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
   .trust-warning {
     font-size: 13px;
