@@ -6,18 +6,18 @@
   <title>BountyLab — practice bug bounties locally</title>
   <meta
     name="description"
-    content="Free, open-source desktop app and CLI that runs realistic, intentionally vulnerable fake bug bounty programs locally in Docker."
+    content="Free, open-source desktop app and CLI that runs realistic bug bounty practice labs: intentionally vulnerable apps you hunt locally in Docker."
   />
 </svelte:head>
 
 <section class="hero">
   <div class="hero-copy">
-    <p class="eyebrow">Fake programs. Real practice.</p>
+    <p class="eyebrow">Real workflows. Local practice.</p>
     <h1>Practice bug bounties <span class="accent">without the internet.</span></h1>
     <p class="lead">
-      BountyLab runs realistic, intentionally vulnerable fake bug bounty programs on your own
-      machine. Each lab is a fictional company with a scope page, a vulnerable web app and API,
-      test accounts, hints, flags and a writeup. Everything binds <code>127.0.0.1</code> only.
+      BountyLab runs realistic bug bounty practice labs on your own machine: intentionally
+      vulnerable apps with scope pages, test accounts, hints, flags and writeups. Everything binds
+      <code>127.0.0.1</code> only.
     </p>
     <div class="btn-row">
       <a class="btn btn-dark" href="{base}/labs">Browse labs<span class="pip"></span></a>

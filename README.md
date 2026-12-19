@@ -6,7 +6,7 @@
 
 <p align="center"><em>Practice real bug bounty hunting — locally.</em></p>
 
-<p align="center"><em>A free, open-source desktop app + CLI that runs realistic, intentionally vulnerable fake bug bounty programs in Docker — scoped, hinted and scored like HackerOne / Bugcrowd.</em></p>
+<p align="center"><em>A free, open-source desktop app + CLI that runs realistic bug bounty practice labs in Docker: intentionally vulnerable apps, scoped, hinted and scored like HackerOne / Bugcrowd.</em></p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-1d1d1f?style=flat-square" alt="MIT License"></a>
@@ -37,7 +37,7 @@
 
 ## Why BountyLab
 
-- **Realistic fake programs** — every lab is a fictional company with a scope page (in/out of scope, rules, severity table), a vulnerable web app + API, test accounts, and several subtle, chainable bugs (IDOR, JWT flaws, race conditions, broken password reset, …).
+- **Realistic programs** — every lab is a fictional company with a scope page (in/out of scope, rules, severity table), a vulnerable web app + API, test accounts, and several subtle, chainable bugs (IDOR, JWT flaws, race conditions, broken password reset, …).
 - **Your real toolchain** — labs run in Docker, so you practice with Burp Suite / curl exactly like on a live HackerOne or Bugcrowd engagement.
 - **Flags, points, hints, writeups** — submit SHA-256-verified flags for points, reveal hints one at a time, and unlock the full solution only after every bug is found (or you confirm you give up).
 - **Safe by construction** — labs bind to `127.0.0.1` only, `lab.yml` may never contain a plain flag (the loader rejects `FLAG{`), and the launcher only talks to the Docker API — never arbitrary shell from lab files. Containers run unprivileged with dropped capabilities, pid/memory/CPU limits and no host mounts.

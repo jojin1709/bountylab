@@ -13,7 +13,7 @@ use launcher_core::{
 #[command(
     name = "bountylab",
     version,
-    about = "Run fake bug bounty labs locally in Docker"
+    about = "Run bug bounty practice labs locally in Docker"
 )]
 struct Cli {
     /// Path to the labs folder (auto-detected from the current directory if omitted)
