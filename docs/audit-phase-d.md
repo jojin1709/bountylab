@@ -46,7 +46,21 @@ Notes:
 
 ## Batch 3 - database-backed labs (paynest, booknest, mongonest)
 
-(pending)
+| Lab | Ports | start | HTTP | DB check | exploit | stop | volume after stop | read-only | tmpfs |
+|---|---|---|---|---|---|---|---|---|---|
+| paynest | 18081 (web), 18082 (api) | ✅ | web 200, `/health` ok | ✅ postgres healthy | ✅ invoice IDOR → flag | ✅ | ✅ `bountylab-paynest_paynest-db` | ✅ web, api, db | web: `/var/cache/nginx`, `/var/run`, `/tmp`; api: `/tmp`; db: `/var/run/postgresql`, `/tmp` |
+| booknest | 18084 | ✅ | 200 | ✅ postgres healthy | ✅ UNION SQLi → flag | ✅ | ✅ `bountylab-booknest_booknest-db` | ✅ web, db | web: `/tmp`; db: `/var/run/postgresql`, `/tmp` |
+| mongonest | 18094 | ✅ | 200 | ✅ mongo healthy | ✅ NoSQL login bypass → flag | ✅ | ✅ `bountylab-mongonest_mongonest-db` | ✅ web, db | web: `/tmp`; db: `/tmp` |
+
+Notes:
+- Database data directories stay **named volumes** (`/var/lib/postgresql/data`,
+  `/data/db`); only sockets and `/tmp` are tmpfs.
+- The Node apps run as `USER node` on `node:22-alpine`.
+- The web apps are read-only; the database containers were also made
+  read-only where they start cleanly (postgres and mongo both did).
+- One false failure during testing: piping `bountylab start` into
+  `Select-Object -First 1` killed the CLI mid-start. Re-running without
+  truncating the output passed.
 
 ## Batch 4 - nginx / PHP / multi-container labs
 
@@ -58,7 +72,7 @@ Notes:
 
 ## Summary
 
-- Tested: 11 of 25 (batch 1: 6, batch 2: 5)
+- Tested: 14 of 25 (batch 1: 6, batch 2: 5, batch 3: 3)
 - Failing: 0
 - `bountylab doctor` on the repo labs: all 25 labs valid, every check passed
 - `cargo test --workspace`: 92 tests pass (the policy test renders every lab)

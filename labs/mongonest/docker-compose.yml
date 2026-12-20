@@ -4,6 +4,10 @@
 services:
   web:
     build: ./src
+    # Read-only rootfs; the app only talks to MongoDB.
+    read_only: true
+    tmpfs:
+      - /tmp
     ports:
       - "127.0.0.1:18094:8080"
     environment:
@@ -26,6 +30,11 @@ services:
   db:
     image: mongo:7
     networks: [internal]
+    # Read-only rootfs; the database data stays a persistent volume
+    # (/data/db), only /tmp is temporary.
+    read_only: true
+    tmpfs:
+      - /tmp
     volumes:
       - mongonest-db:/data/db
       - ./src/db/init.js:/docker-entrypoint-initdb.d/init.js:ro

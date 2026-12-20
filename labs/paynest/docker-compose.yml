@@ -4,6 +4,12 @@
 services:
   web:
     build: ./src/web
+    # Read-only rootfs; nginx only needs its runtime dirs.
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
     ports:
       - "127.0.0.1:18081:80"
     depends_on:
@@ -20,6 +26,10 @@ services:
 
   api:
     build: ./src/api
+    # Read-only rootfs; the API keeps everything in memory.
+    read_only: true
+    tmpfs:
+      - /tmp
     ports:
       - "127.0.0.1:18082:3000"
     networks: [default, internal]
@@ -42,6 +52,11 @@ services:
   db:
     image: postgres:16-alpine
     networks: [internal]
+    # Read-only rootfs; the data directory stays a persistent volume.
+    read_only: true
+    tmpfs:
+      - /var/run/postgresql
+      - /tmp
     environment:
       POSTGRES_USER: paynest
       POSTGRES_PASSWORD: paynest-dev-pw
