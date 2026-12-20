@@ -3,6 +3,27 @@
 Notable changes to BountyLab. Labs update independently through the signed
 index (`bountylab update`), so they are not listed per version.
 
+## [0.1.14] — 2026-12-20
+
+### Security
+- Full security audit of the launcher (see `docs/security-review.md` and
+  `docs/audit-phase-d.md`): compose files are rendered by Docker and validated
+  as JSON with an allow-list, host environment isolated, saved run config
+  re-validated, hosts-file helper rewritten (no temp file, registry-based
+  installer PATH), update archives capped and swapped safely, progress file
+  locked, strict WebView CSP, least-privilege CI permissions with pinned actions.
+- Every lab now runs non-root with a read-only root filesystem (tmpfs for the
+  writable dirs); the shared proxy too. All 25 labs re-verified with their
+  exploits.
+
+### Changed
+- Migrated the app and the website to **SvelteKit 3 + Vite 8** (configuration
+  in the Vite plugin, `$lib` alias, typed `resolve()` routes).
+
+### Added
+- 13 more labs: AuthGate, CloudCorp, CouponKart, DirVault, EdgeFiles, Inboxly,
+  MailForge, MongoNest, NewsByte, ProxyHop, Snippetly, SocketChat, TakeDown.
+
 ## [0.1.5] — 2026-12-19
 
 ### Added

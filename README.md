@@ -101,7 +101,7 @@ More labs arrive through `bountylab update` (the signed index) and community con
 ```powershell
 git clone https://github.com/jojin1709/bountylab.git
 cd bountylab\launcher
-cargo test --workspace                          # 67 tests
+cargo test --workspace                          # 93 tests
 cargo run -p bountylab-cli -- list              # scan labs/ and print the table
 ```
 
