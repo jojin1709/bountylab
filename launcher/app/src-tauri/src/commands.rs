@@ -666,6 +666,17 @@ pub fn terms_of_use() -> String {
     include_str!("../../../../TERMS.md").to_string()
 }
 
+/// Start Docker Desktop (when needed) and wait for the engine.
+#[tauri::command]
+pub async fn start_docker_engine(app: AppHandle) -> Result<String, String> {
+    emit(&app, "docker", "starting Docker Desktop…");
+    let version = docker::ensure_engine(std::time::Duration::from_secs(150))
+        .await
+        .map_err(err)?;
+    emit(&app, "docker", &format!("Docker {version} is ready"));
+    Ok(version)
+}
+
 // ---------------------------------------------------------------- setup
 
 /// WSL2 availability and `.wslconfig` limits, for the Setup check screen.

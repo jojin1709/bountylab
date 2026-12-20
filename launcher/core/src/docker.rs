@@ -76,6 +76,90 @@ pub async fn engine_version() -> Result<String, LabError> {
     Ok(version.version.unwrap_or_else(|| "unknown".to_string()))
 }
 
+/// Path of Docker Desktop on Windows, if installed.
+pub fn docker_desktop_path() -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    {
+        for base in ["ProgramFiles", "ProgramW6432", "LOCALAPPDATA"] {
+            if let Ok(dir) = std::env::var(base) {
+                let exe = std::path::Path::new(&dir)
+                    .join("Docker")
+                    .join("Docker")
+                    .join("Docker Desktop.exe");
+                if exe.is_file() {
+                    return Some(exe);
+                }
+            }
+        }
+        None
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
+
+/// Try to start Docker Desktop (Windows). Never opens a console window.
+pub fn start_docker_desktop() -> Result<(), LabError> {
+    #[cfg(windows)]
+    {
+        // The Docker Desktop CLI is the cleanest way to start the engine.
+        let mut cmd = Command::new("docker");
+        cmd.args(["desktop", "start"]);
+        if crate::process::hidden(&mut cmd)
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+        {
+            return Ok(());
+        }
+        // Fallback: launch the app itself.
+        if let Some(exe) = docker_desktop_path() {
+            let mut cmd = Command::new(exe);
+            crate::process::hidden(&mut cmd)
+                .spawn()
+                .map_err(LabError::ComposeLaunch)?;
+            return Ok(());
+        }
+        Err(LabError::DockerUnavailable(
+            "Docker Desktop is not installed (or not on this machine)".to_string(),
+        ))
+    }
+    #[cfg(not(windows))]
+    {
+        Err(LabError::DockerUnavailable(
+            "start Docker manually on this platform (e.g. `sudo systemctl start docker`)"
+                .to_string(),
+        ))
+    }
+}
+
+/// Wait for the engine to answer, polling every 2 seconds.
+pub async fn wait_for_engine(timeout: std::time::Duration) -> Result<String, LabError> {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        if let Ok(version) = engine_version().await {
+            return Ok(version);
+        }
+        if std::time::Instant::now() >= deadline {
+            return Err(LabError::DockerUnavailable(format!(
+                "engine still not reachable after {}s - open Docker Desktop and wait for it to start",
+                timeout.as_secs()
+            )));
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+    }
+}
+
+/// Make sure the engine is up: start Docker Desktop if needed and wait.
+pub async fn ensure_engine(timeout: std::time::Duration) -> Result<String, LabError> {
+    if let Ok(version) = engine_version().await {
+        return Ok(version);
+    }
+    start_docker_desktop()?;
+    wait_for_engine(timeout).await
+}
+
 /// List all containers (running or not) of a compose project.
 pub async fn project_containers(project: &str) -> Result<Vec<ContainerInfo>, LabError> {
     let docker = connect()?;

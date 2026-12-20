@@ -54,6 +54,7 @@ pub fn run() {
             commands::write_wslconfig,
             commands::install_docker,
             commands::check_app_update,
+            commands::start_docker_engine,
             commands::set_exit_behavior,
             commands::stop_all_labs,
             commands::privacy_policy,

@@ -389,6 +389,20 @@ fn tick() -> String {
     "[ok]".green().to_string()
 }
 
+/// Make sure Docker is up, starting Docker Desktop when it is not running.
+async fn ensure_docker() -> anyhow::Result<()> {
+    if docker::engine_version().await.is_ok() {
+        return Ok(());
+    }
+    println!(
+        "{} Docker is not running - starting Docker Desktop (this can take a minute)...",
+        "[--]".dimmed()
+    );
+    let version = docker::ensure_engine(std::time::Duration::from_secs(150)).await?;
+    println!("{} docker engine: {version}", tick());
+    Ok(())
+}
+
 fn cross() -> String {
     "[!!]".red().to_string()
 }
@@ -504,7 +518,7 @@ async fn start(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
         println!();
     }
 
-    docker::engine_version().await?;
+    ensure_docker().await?;
     let project = docker::project_name(&lab.id);
 
     println!(
@@ -559,7 +573,7 @@ fn open_browser(url: &str) -> std::io::Result<()> {
 
 async fn stop(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
     let (lab, _lab_dir) = load_lab(labs_dir, id)?;
-    docker::engine_version().await?;
+    ensure_docker().await?;
     let project = docker::project_name(&lab.id);
 
     let containers = docker::project_containers(&project).await?;
@@ -581,7 +595,7 @@ async fn reset(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
     let compose_file = compose_path(&lab_dir)?;
     compose::check_compose_file(&compose_file)?;
 
-    docker::engine_version().await?;
+    ensure_docker().await?;
     let project = docker::project_name(&lab.id);
 
     println!(
@@ -597,7 +611,7 @@ async fn reset(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
 
 async fn logs(labs_dir: &Path, id: &str, tail: usize) -> anyhow::Result<()> {
     let (lab, _lab_dir) = load_lab(labs_dir, id)?;
-    docker::engine_version().await?;
+    ensure_docker().await?;
     let project = docker::project_name(&lab.id);
 
     let text = docker::project_logs(&project, tail).await?;
@@ -652,7 +666,7 @@ async fn hosts_add(labs_dir: &Path, yes: bool) -> anyhow::Result<()> {
     let updated = hosts::apply_block(&current, &block);
 
     // Check Docker before changing anything: the proxy needs it.
-    docker::engine_version().await?;
+    ensure_docker().await?;
     let proxy_compose = proxy::proxy_compose(labs_dir);
     if !proxy_compose.is_file() {
         anyhow::bail!("missing proxy compose file: {}", proxy_compose.display());

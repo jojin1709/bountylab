@@ -139,6 +139,7 @@ export const api = {
   systemStatus: () => invoke<SystemStatus>('system_status'),
   writeWslconfig: () => invoke<string>('write_wslconfig'),
   installDocker: () => invoke<string>('install_docker'),
+  startDockerEngine: () => invoke<string>('start_docker_engine'),
   checkAppUpdate: () => invoke<AppUpdate>('check_app_update'),
   setExitBehavior: (labsDir: string, stopLabs: boolean) =>
     invoke<void>('set_exit_behavior', { labsDir, stopLabs }),

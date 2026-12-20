@@ -7,19 +7,37 @@
   import ToastHost from '$lib/components/ToastHost.svelte';
   import Snow from '$lib/components/Snow.svelte';
   import { installDesktopBehavior } from '$lib/desktop';
-  import { initSettings, settings } from '$lib/state.svelte';
+  import { initSettings, settings, toast, errorText } from '$lib/state.svelte';
 
   let { children } = $props();
 
   let dockerReady = $state<boolean | null>(null);
+  let startingDocker = $state(false);
+
+  async function refreshDocker(): Promise<void> {
+    dockerReady = await api
+      .engineStatus()
+      .then((status) => status.docker !== null)
+      .catch(() => false);
+  }
+
+  async function startDocker(): Promise<void> {
+    startingDocker = true;
+    try {
+      const version = await api.startDockerEngine();
+      toast('ok', `Docker ${version} is ready`);
+      await refreshDocker();
+    } catch (error) {
+      toast('error', errorText(error));
+    } finally {
+      startingDocker = false;
+    }
+  }
 
   onMount(() => {
     initSettings();
     const cleanup = installDesktopBehavior();
-    api
-      .engineStatus()
-      .then((status) => (dockerReady = status.docker !== null))
-      .catch(() => (dockerReady = false));
+    refreshDocker();
     return cleanup;
   });
 
@@ -84,11 +102,19 @@
           <div class="status-sub">127.0.0.1</div>
         </div>
       </div>
-      <span class="version">v0.1.12</span>
+      <span class="version">v0.1.13</span>
     </div>
   </aside>
 
   <main class="content">
+    {#if dockerReady === false}
+      <div class="docker-banner" role="status">
+        <span>Docker Desktop is not running - labs can't start until it is.</span>
+        <button class="btn btn-primary" onclick={startDocker} disabled={startingDocker}>
+          {startingDocker ? 'Starting Docker…' : 'Start Docker Desktop'}
+        </button>
+      </div>
+    {/if}
     {#if settings.loaded}
       {@render children()}
     {:else}
@@ -228,6 +254,20 @@
     min-width: 0;
     overflow-y: auto;
     padding: 26px 30px 48px;
+  }
+  .docker-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    border-radius: var(--radius-sm);
+    border: 1px solid color-mix(in srgb, var(--medium) 45%, transparent);
+    background: color-mix(in srgb, var(--medium) 10%, transparent);
+    color: var(--medium);
+    font-size: 13px;
   }
   .loading {
     display: flex;
