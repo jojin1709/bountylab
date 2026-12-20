@@ -77,15 +77,14 @@ pub fn routes(labs_dir: &Path) -> Result<(Vec<Route>, Vec<String>), LabError> {
             if routes.iter().any(|r| r.host == *host) {
                 continue; // first lab wins; duplicates are harmless
             }
-            let suffix = format!("{}.bountylab.local", lab.id);
-            let Some(remainder) = host.strip_suffix(&suffix) else {
+            let Some(label) = host_label(host, &lab.id) else {
                 warnings.push(format!(
-                    "hostname '{host}' does not end with '{suffix}' — not routed"
+                    "hostname '{host}' does not belong to lab '{}' - not routed",
+                    lab.id
                 ));
                 continue;
             };
-            let label = remainder.trim_end_matches('.');
-            let target = pick_service(label, &ports);
+            let target = pick_service(&label, &ports);
             match target {
                 Some((service, port)) => routes.push(Route {
                     host: host.clone(),
@@ -102,6 +101,18 @@ pub fn routes(labs_dir: &Path) -> Result<(Vec<Route>, Vec<String>), LabError> {
     }
     routes.sort_by(|a, b| a.host.cmp(&b.host));
     Ok((routes, warnings))
+}
+
+/// The label a hostname contributes to a lab, or `None` when the host does
+/// not belong to it. The suffix match requires a label boundary: lab
+/// `nest` must not claim `paynest.bountylab.local`.
+fn host_label(host: &str, lab_id: &str) -> Option<String> {
+    let suffix = format!("{lab_id}.bountylab.local");
+    let remainder = host.strip_suffix(&suffix)?;
+    if !remainder.is_empty() && !remainder.ends_with('.') {
+        return None; // matched inside another label ("pay" + "nest…")
+    }
+    Some(remainder.trim_end_matches('.').to_string())
 }
 
 /// Map a hostname label to a service's published port: a non-empty label
@@ -228,6 +239,28 @@ mod tests {
         assert!(caddy.contains("404"));
         // No absolute/other target IPs can appear — ports are u16 only.
         assert!(!caddy.contains("0.0.0.0"));
+    }
+
+    #[test]
+    fn suffix_match_needs_a_label_boundary() {
+        // A lab owns its exact host and any subdomain of it...
+        assert_eq!(
+            host_label("paynest.bountylab.local", "paynest"),
+            Some(String::new())
+        );
+        assert_eq!(
+            host_label("api.paynest.bountylab.local", "paynest"),
+            Some("api".to_string())
+        );
+        assert_eq!(
+            host_label("hello.bountylab.local", "hello"),
+            Some(String::new())
+        );
+        // ...but not a host that merely ends with its name inside a label.
+        assert_eq!(host_label("paynest.bountylab.local", "nest"), None);
+        assert_eq!(host_label("api.paynest.bountylab.local", "nest"), None);
+        assert_eq!(host_label("notpaynest.bountylab.local", "paynest"), None);
+        assert_eq!(host_label("paynest.example.com", "paynest"), None);
     }
 
     #[test]

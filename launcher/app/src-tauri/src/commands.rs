@@ -13,33 +13,48 @@ use launcher_core::{
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager};
 
+/// Lab ids are slugs; anything else never reaches Docker.
+fn check_lab_id(id: &str) -> Result<(), String> {
+    if launcher_core::lab::is_slug(id) {
+        Ok(())
+    } else {
+        Err(format!("invalid lab id '{id}'"))
+    }
+}
+
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
-/// What the app should do when its window closes.
+/// What the app should do when its window closes, and the labs folder
+/// (resolved once at startup - the WebView never chooses it).
 #[derive(Default)]
 pub struct ExitState {
     /// Stop running labs before quitting.
     pub stop_labs: AtomicBool,
-    /// Where the labs live (sent by the frontend).
+    /// Where the labs live (set by the Rust setup hook).
     pub labs_dir: Mutex<String>,
     /// Set once the exit sequence has started (prevents recursion).
     pub stopping: AtomicBool,
 }
 
+impl ExitState {
+    /// The labs folder, resolved at startup.
+    pub fn labs_dir(&self) -> String {
+        self.labs_dir.lock().map(|dir| dir.clone()).unwrap_or_default()
+    }
+}
+
 /// Remember whether closing the app should stop the running labs.
 #[tauri::command]
-pub fn set_exit_behavior(state: tauri::State<'_, ExitState>, labs_dir: String, stop_labs: bool) {
+pub fn set_exit_behavior(state: tauri::State<'_, ExitState>, stop_labs: bool) {
     state.stop_labs.store(stop_labs, Ordering::SeqCst);
-    if let Ok(mut dir) = state.labs_dir.lock() {
-        *dir = labs_dir;
-    }
 }
 
 /// Stop every running container of every lab in the folder.
 #[tauri::command]
-pub async fn stop_all_labs(labs_dir: String) -> Result<String, String> {
+pub async fn stop_all_labs(state: tauri::State<'_, ExitState>) -> Result<String, String> {
+    let labs_dir = state.labs_dir();
     let stopped = stop_every_lab(&labs_dir).await?;
     Ok(format!("stopped {stopped} container(s)"))
 }
@@ -245,8 +260,7 @@ fn summary_of(lab: &Lab, store: &progress::Progress) -> LabSummary {
 /// Best guess for the labs folder: `BOUNTYLAB_LABS_DIR`, then a `labs`
 /// folder above the current directory, then `~/.bountylab/labs` (seeded
 /// from the labs bundled with the installer on first run).
-#[tauri::command]
-pub async fn default_labs_dir(app: AppHandle) -> String {
+pub fn resolve_labs_dir(app: &AppHandle) -> String {
     if let Ok(dir) = std::env::var("BOUNTYLAB_LABS_DIR")
         && !dir.trim().is_empty()
     {
@@ -287,15 +301,23 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// The labs folder (read-only for the UI).
 #[tauri::command]
-pub async fn list_labs(labs_dir: String) -> Result<Vec<LabSummary>, String> {
+pub fn labs_dir(state: tauri::State<'_, ExitState>) -> String {
+    state.labs_dir()
+}
+
+#[tauri::command]
+pub async fn list_labs(state: tauri::State<'_, ExitState>) -> Result<Vec<LabSummary>, String> {
+    let labs_dir = state.labs_dir();
     let store = progress_store()?;
     let labs = load_all(Path::new(&labs_dir)).map_err(err)?;
     Ok(labs.iter().map(|lab| summary_of(lab, &store)).collect())
 }
 
 #[tauri::command]
-pub async fn lab_detail(labs_dir: String, id: String) -> Result<LabDetail, String> {
+pub async fn lab_detail(state: tauri::State<'_, ExitState>, id: String) -> Result<LabDetail, String> {
+    let labs_dir = state.labs_dir();
     let store = progress_store()?;
     let (lab, _dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
     let p = store.lab(&lab.id);
@@ -367,13 +389,15 @@ pub async fn engine_status() -> EngineStatus {
 
 #[tauri::command]
 pub async fn lab_state(id: String) -> Result<String, String> {
+    check_lab_id(&id)?;
     let project = docker::project_name(&id);
     let containers = docker::project_containers(&project).await.map_err(err)?;
     Ok(docker::derive_state(&containers).to_string())
 }
 
 #[tauri::command]
-pub async fn start_lab(app: AppHandle, labs_dir: String, id: String) -> Result<String, String> {
+pub async fn start_lab(app: AppHandle, state: tauri::State<'_, ExitState>, id: String) -> Result<String, String> {
+    let labs_dir = state.labs_dir();
     let (lab, lab_dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
     let compose_file = lab_dir.join("docker-compose.yml");
     if !compose_file.is_file() {
@@ -395,7 +419,8 @@ pub async fn start_lab(app: AppHandle, labs_dir: String, id: String) -> Result<S
         "start",
         "building and starting containers (the first run may pull images)",
     );
-    docker::compose_up(&compose_file, &project, true, false).map_err(err)?;
+    let rendered = launcher_core::run::prepare_compose(&lab, &lab_dir).map_err(err)?;
+    docker::compose_up_rendered(&rendered, &lab_dir, &project, true, false).map_err(err)?;
 
     emit(&app, "start", "waiting for containers");
     let containers = docker::project_containers(&project).await.map_err(err)?;
@@ -406,14 +431,17 @@ pub async fn start_lab(app: AppHandle, labs_dir: String, id: String) -> Result<S
 
 #[tauri::command]
 pub async fn stop_lab(id: String) -> Result<String, String> {
+    check_lab_id(&id)?;
     docker::engine_version().await.map_err(err)?;
     let project = docker::project_name(&id);
     let stopped = docker::stop_project(&project).await.map_err(err)?;
+    launcher_core::run::clear(&id).map_err(err)?;
     Ok(format!("stopped {stopped} container(s)"))
 }
 
 #[tauri::command]
-pub async fn reset_lab(app: AppHandle, labs_dir: String, id: String) -> Result<String, String> {
+pub async fn reset_lab(app: AppHandle, state: tauri::State<'_, ExitState>, id: String) -> Result<String, String> {
+    let labs_dir = state.labs_dir();
     let (lab, lab_dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
     let compose_file = lab_dir.join("docker-compose.yml");
     if !compose_file.is_file() {
@@ -429,8 +457,10 @@ pub async fn reset_lab(app: AppHandle, labs_dir: String, id: String) -> Result<S
 
     emit(&app, "reset", "wiping data");
     docker::compose_down(&compose_file, &project, true).map_err(err)?;
+    launcher_core::run::clear(&lab.id).map_err(err)?;
     emit(&app, "reset", "rebuilding and starting");
-    docker::compose_up(&compose_file, &project, true, true).map_err(err)?;
+    let rendered = launcher_core::run::prepare_compose(&lab, &lab_dir).map_err(err)?;
+    docker::compose_up_rendered(&rendered, &lab_dir, &project, true, true).map_err(err)?;
     let containers = docker::project_containers(&project).await.map_err(err)?;
     let state = docker::derive_state(&containers);
     emit(&app, "reset", &format!("'{}' is {state}", lab.name));
@@ -439,6 +469,7 @@ pub async fn reset_lab(app: AppHandle, labs_dir: String, id: String) -> Result<S
 
 #[tauri::command]
 pub async fn lab_logs(id: String, tail: usize) -> Result<String, String> {
+    check_lab_id(&id)?;
     docker::engine_version().await.map_err(err)?;
     let project = docker::project_name(&id);
     docker::project_logs(&project, tail).await.map_err(err)
@@ -447,7 +478,8 @@ pub async fn lab_logs(id: String, tail: usize) -> Result<String, String> {
 // ---------------------------------------------------------------- player
 
 #[tauri::command]
-pub async fn reveal_hint(labs_dir: String, id: String) -> Result<Option<HintView>, String> {
+pub async fn reveal_hint(state: tauri::State<'_, ExitState>, id: String) -> Result<Option<HintView>, String> {
+    let labs_dir = state.labs_dir();
     let (lab, _dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
     let mut store = progress_store()?;
     let Some((index, total)) = store.reveal_hint(&lab) else {
@@ -465,10 +497,11 @@ pub async fn reveal_hint(labs_dir: String, id: String) -> Result<Option<HintView
 
 #[tauri::command]
 pub async fn submit_flag(
-    labs_dir: String,
+    state: tauri::State<'_, ExitState>,
     id: String,
     flag: String,
 ) -> Result<SubmitResult, String> {
+    let labs_dir = state.labs_dir();
     let (lab, _dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
     let mut store = progress_store()?;
     let total = lab.bugs.len();
@@ -508,7 +541,8 @@ pub async fn submit_flag(
 }
 
 #[tauri::command]
-pub async fn lab_solution(labs_dir: String, id: String, give_up: bool) -> Result<String, String> {
+pub async fn lab_solution(state: tauri::State<'_, ExitState>, id: String, give_up: bool) -> Result<String, String> {
+    let labs_dir = state.labs_dir();
     let (lab, lab_dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
     let mut store = progress_store()?;
     let file = lab_dir.join("solution.md");
@@ -530,7 +564,8 @@ pub async fn lab_solution(labs_dir: String, id: String, give_up: bool) -> Result
 }
 
 #[tauri::command]
-pub async fn report_template(labs_dir: String, id: String) -> Result<String, String> {
+pub async fn report_template(state: tauri::State<'_, ExitState>, id: String) -> Result<String, String> {
+    let labs_dir = state.labs_dir();
     let (lab, lab_dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
     let file = lab_dir.join("report-template.md");
     if !file.is_file() {
@@ -542,7 +577,8 @@ pub async fn report_template(labs_dir: String, id: String) -> Result<String, Str
 // --------------------------------------------------------------- hosts
 
 #[tauri::command]
-pub async fn hosts_status(labs_dir: String) -> Result<HostsStatus, String> {
+pub async fn hosts_status(state: tauri::State<'_, ExitState>) -> Result<HostsStatus, String> {
+    let labs_dir = state.labs_dir();
     let block_present = hosts::read_hosts()
         .map(|content| hosts::block_present(&content))
         .unwrap_or(false);
@@ -564,21 +600,22 @@ pub async fn hosts_status(labs_dir: String) -> Result<HostsStatus, String> {
 }
 
 #[tauri::command]
-pub async fn hosts_add(labs_dir: String) -> Result<String, String> {
+pub async fn hosts_add(state: tauri::State<'_, ExitState>) -> Result<String, String> {
+    let labs_dir = state.labs_dir();
     let dir = PathBuf::from(&labs_dir);
     let (routes, _warnings) = proxy::routes(&dir).map_err(err)?;
     if routes.is_empty() {
         return Err("no routable hostnames found".to_string());
     }
     let hostnames: Vec<String> = routes.iter().map(|r| r.host.clone()).collect();
-    let block = hosts::render_block(&hostnames);
     let current = hosts::read_hosts().map_err(err)?;
-    let updated = hosts::apply_block(&current, &block);
+    let updated = hosts::apply_block(&current, &hosts::render_block(&hostnames));
 
     docker::engine_version().await.map_err(err)?;
     if updated != current {
         // Blocking: the UAC prompt may wait for the user.
-        tokio::task::spawn_blocking(move || hosts::write_hosts(&updated))
+        let to_write = hostnames.clone();
+        tokio::task::spawn_blocking(move || hosts::write_managed(&to_write))
             .await
             .map_err(err)?
             .map_err(err)?;
@@ -594,13 +631,14 @@ pub async fn hosts_add(labs_dir: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub async fn hosts_remove(labs_dir: String) -> Result<String, String> {
+pub async fn hosts_remove(state: tauri::State<'_, ExitState>) -> Result<String, String> {
+    let labs_dir = state.labs_dir();
     let dir = PathBuf::from(&labs_dir);
     let current = hosts::read_hosts().map_err(err)?;
     let updated = hosts::remove_block(&current);
     let mut message = "no BountyLab hosts entries".to_string();
     if updated != current {
-        tokio::task::spawn_blocking(move || hosts::write_hosts(&updated))
+        tokio::task::spawn_blocking(move || hosts::write_managed(&[]))
             .await
             .map_err(err)?
             .map_err(err)?;
@@ -619,7 +657,8 @@ pub async fn hosts_remove(labs_dir: String) -> Result<String, String> {
 // -------------------------------------------------------------- update
 
 #[tauri::command]
-pub async fn update_labs(app: AppHandle, labs_dir: String) -> Result<UpdateView, String> {
+pub async fn update_labs(app: AppHandle, state: tauri::State<'_, ExitState>) -> Result<UpdateView, String> {
+    let labs_dir = state.labs_dir();
     emit(&app, "update", "downloading the signed lab index");
     let report = update::fetch_update(update::DEFAULT_INDEX_URL, Path::new(&labs_dir), false)
         .await

@@ -42,31 +42,25 @@ export function applyTheme(theme: Theme): void {
 
 export async function initSettings(): Promise<void> {
   if (settings.loaded) return;
-  const savedDir = localStorage.getItem('bountylab.labsDir');
   const savedTheme = (localStorage.getItem('bountylab.theme') as Theme | null) ?? 'auto';
   settings.theme = savedTheme;
   settings.stopLabsOnExit = localStorage.getItem('bountylab.stopLabsOnExit') !== 'false';
   applyTheme(savedTheme);
   try {
-    settings.labsDir = savedDir || (await api.defaultLabsDir());
+    // The labs folder is resolved by the Rust side, never by the WebView.
+    settings.labsDir = await api.labsDir();
   } catch {
-    settings.labsDir = savedDir || '';
+    settings.labsDir = '';
   }
   settings.loaded = true;
-  api.setExitBehavior(settings.labsDir, settings.stopLabsOnExit).catch(() => {});
-}
-
-export function setLabsDir(dir: string): void {
-  settings.labsDir = dir;
-  localStorage.setItem('bountylab.labsDir', dir);
-  api.setExitBehavior(dir, settings.stopLabsOnExit).catch(() => {});
+  api.setExitBehavior(settings.stopLabsOnExit).catch(() => {});
 }
 
 /// Persist and forward the "stop labs when the app quits" preference.
 export function setStopLabsOnExit(value: boolean): void {
   settings.stopLabsOnExit = value;
   localStorage.setItem('bountylab.stopLabsOnExit', String(value));
-  api.setExitBehavior(settings.labsDir, value).catch(() => {});
+  api.setExitBehavior(value).catch(() => {});
 }
 
 export function setTheme(theme: Theme): void {

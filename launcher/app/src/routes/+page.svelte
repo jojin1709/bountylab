@@ -3,7 +3,7 @@
   import { api, type LabSummary } from '$lib/api';
   import EmptyState from '$lib/components/EmptyState.svelte';
   import LabCard from '$lib/components/LabCard.svelte';
-  import { errorText, settings, setLabsDir, toast } from '$lib/state.svelte';
+  import { errorText, settings } from '$lib/state.svelte';
 
   let labs = $state<LabSummary[]>([]);
   let states = $state<Record<string, string>>({});
@@ -12,7 +12,6 @@
   let query = $state('');
   let difficulty = $state<'all' | 'easy' | 'medium' | 'hard'>('all');
   let category = $state('all');
-  let dirInput = $state('');
 
   const categories = $derived([...new Set(labs.map((l) => l.category))].sort());
   const filtered = $derived(
@@ -28,11 +27,11 @@
   );
 
   async function load() {
-    if (!settings.labsDir) return;
+    if (!settings.loaded) return;
     loading = true;
     loadError = null;
     try {
-      const list = await api.listLabs(settings.labsDir);
+      const list = await api.listLabs();
       labs = list;
       // Per-lab container state (shown on the cards).
       const entries = await Promise.all(
@@ -48,21 +47,8 @@
   }
 
   $effect(() => {
-    // Re-load whenever the labs folder changes.
-    const dir = settings.labsDir;
-    if (settings.loaded && dir) {
-      dirInput = dir;
-      load();
-    }
+    if (settings.loaded) load();
   });
-
-  function saveDir(event: SubmitEvent) {
-    event.preventDefault();
-    if (dirInput.trim()) {
-      setLabsDir(dirInput.trim());
-      toast('ok', 'labs folder updated');
-    }
-  }
 </script>
 
 <header class="page-head">
@@ -110,23 +96,13 @@
     {/each}
   </div>
 {:else if loadError}
-  <EmptyState icon="folder" title="Could not read the labs folder" text={loadError}>
-    <form class="dir-form" onsubmit={saveDir}>
-      <input class="input" bind:value={dirInput} placeholder="Path to the labs folder" />
-      <button class="btn btn-primary" type="submit">Use this folder</button>
-    </form>
-  </EmptyState>
+  <EmptyState icon="folder" title="Could not read the labs folder" text={loadError} />
 {:else if labs.length === 0}
   <EmptyState
     icon="flask"
     title="No labs in this folder"
-    text="Point BountyLab at a folder containing lab directories, or update to download the published labs."
-  >
-    <form class="dir-form" onsubmit={saveDir}>
-      <input class="input" bind:value={dirInput} placeholder="Path to the labs folder" />
-      <button class="btn btn-primary" type="submit">Use this folder</button>
-    </form>
-  </EmptyState>
+    text="Update to download the published labs, or ask the maintainer to add labs to the install folder."
+  />
 {:else if filtered.length === 0}
   <EmptyState icon="search" title="No labs match" text="Try a different search or filter." />
 {:else}
@@ -245,11 +221,6 @@
     50% {
       opacity: 0.5;
     }
-  }
-  .dir-form {
-    display: flex;
-    gap: 8px;
-    width: min(520px, 80vw);
   }
   .about-strip {
     margin-top: 18px;

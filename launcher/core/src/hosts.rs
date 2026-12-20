@@ -38,10 +38,11 @@ pub fn hosts_path() -> PathBuf {
 }
 
 /// A hostname is routable only if it is plain `[a-z0-9.-]`, bounded in
-/// length, and has no empty labels. Anything else is refused.
+/// length, has no empty labels and ends with the BountyLab suffix.
 pub fn valid_hostname(host: &str) -> bool {
     !host.is_empty()
         && host.len() <= 253
+        && host.ends_with(SUFFIX)
         && host
             .bytes()
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-')
@@ -97,6 +98,52 @@ pub fn block_present(content: &str) -> bool {
     )
 }
 
+/// Render the managed block with an explicit newline style.
+pub fn render_block_with(hosts: &[String], newline: &str) -> String {
+    let mut out = String::from(BEGIN);
+    out.push_str(newline);
+    for host in hosts {
+        out.push_str("127.0.0.1 ");
+        out.push_str(host);
+        out.push_str(newline);
+    }
+    out.push_str(END);
+    out.push_str(newline);
+    out
+}
+
+/// Replace the managed block in `text` with one for `hostnames`
+/// (or remove it entirely when the list is empty).
+///
+/// * the file's newline style (CRLF or LF) is detected and kept
+/// * the line ending after the END marker is consumed
+/// * every byte outside the block is preserved
+/// * a missing END marker leaves the text untouched (and appends a new block)
+pub fn update_block(text: &str, hostnames: &[String]) -> String {
+    let newline = if text.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut out = text.to_string();
+    let start = out.find(BEGIN);
+    let end = out.find(END);
+    if let (Some(start), Some(end)) = (start, end)
+        && end > start
+    {
+        let mut after = end + END.len();
+        if out[after..].starts_with("\r\n") {
+            after += 2;
+        } else if out[after..].starts_with('\n') {
+            after += 1;
+        }
+        out = format!("{}{}", &out[..start], &out[after..]);
+    }
+    if !hostnames.is_empty() {
+        if !out.is_empty() && !out.ends_with('\n') {
+            out.push_str(newline);
+        }
+        out.push_str(&render_block_with(hostnames, newline));
+    }
+    out
+}
+
 /// Insert or replace the managed block in the hosts content.
 pub fn apply_block(existing: &str, block: &str) -> String {
     match (existing.find(BEGIN), existing.find(END)) {
@@ -143,17 +190,34 @@ pub fn read_hosts() -> Result<String, LabError> {
     std::fs::read_to_string(&path).map_err(|source| LabError::HostsAccess { path, source })
 }
 
-/// Write the system hosts file. Tries a direct write first (works from an
-/// already-elevated shell); on Windows, falls back to a UAC-elevated
-/// fixed helper that copies our prepared temp file over the hosts file.
-pub fn write_hosts(content: &str) -> Result<(), LabError> {
+/// Write the managed hosts block: `hostnames` are added (or the block is
+/// removed when the list is empty). Tries a direct write first (works from
+/// an already-elevated shell); on Windows it falls back to a UAC-elevated
+/// script that receives the validated hostnames inside its encoded command
+/// and rebuilds the managed block there. No temp file is ever staged.
+pub fn write_managed(hostnames: &[String]) -> Result<(), LabError> {
+    for host in hostnames {
+        if !valid_hostname(host) {
+            return Err(LabError::HostsAccess {
+                path: hosts_path(),
+                source: std::io::Error::new(
+                    std::io::ErrorKind::InvalidInput,
+                    format!("refusing invalid hostname {host:?}"),
+                ),
+            });
+        }
+    }
+
     let path = hosts_path();
-    match std::fs::write(&path, content) {
+    let current = read_hosts()?;
+    let updated = update_block(&current, hostnames);
+
+    match std::fs::write(&path, &updated) {
         Ok(()) => Ok(()),
         Err(direct) => {
             #[cfg(windows)]
             {
-                elevate_write(content, &path).map_err(|detail| LabError::ElevationFailed {
+                elevate_managed(hostnames).map_err(|detail| LabError::ElevationFailed {
                     path: path.clone(),
                     detail: format!("{detail} (direct write failed: {direct})"),
                 })
@@ -169,34 +233,84 @@ pub fn write_hosts(content: &str) -> Result<(), LabError> {
     }
 }
 
-/// Windows: write `content` to a temp file, then run an elevated
-/// PowerShell that performs a fixed `Copy-Item` of that file onto the
-/// hosts path. The elevated script contains no lab-controlled strings
-/// beyond our own temp path (single-quote escaped) and the fixed
-/// destination path.
+/// Windows: run an elevated PowerShell that edits the managed block of the
+/// hosts file. The elevated script receives only the validated hostnames
+/// (single-quote escaped): it computes the hosts path itself, re-validates
+/// every hostname and replaces the file atomically.
 #[cfg(windows)]
-fn elevate_write(content: &str, dest: &Path) -> Result<(), String> {
-    let tmp = std::env::temp_dir().join(format!("bountylab-hosts-{}.txt", std::process::id()));
-    std::fs::write(&tmp, content).map_err(|e| format!("could not stage temp file: {e}"))?;
+fn elevate_managed(hostnames: &[String]) -> Result<(), String> {
+    let begin = ps_single_quote(BEGIN);
+    let end = ps_single_quote(END);
+    let list = if hostnames.is_empty() {
+        "@()".to_string()
+    } else {
+        format!(
+            "@({})",
+            hostnames
+                .iter()
+                .map(|host| format!("'{}'", ps_single_quote(host)))
+                .collect::<Vec<_>>()
+                .join(",")
+        )
+    };
 
-    let result = run_elevated_copy(&tmp, dest);
-    let _ = std::fs::remove_file(&tmp);
-    result
+    // Fixed script; the only interpolated values are the two markers and
+    // the validated hostnames. The script never trusts the caller: it
+    // re-validates every hostname, computes the destination itself and
+    // keeps the file's bytes and newline style.
+    let inner = format!(
+        r#"$begin = '{begin}'
+$end = '{end}'
+$hosts = {list}
+$tmp = $null
+try {{
+  # Never trust the caller: every hostname must match the BountyLab pattern.
+  $valid = '^[a-z0-9-]+(\.[a-z0-9-]+)*\.bountylab\.local\z'
+  foreach ($h in $hosts) {{
+    if ($h -cnotmatch $valid) {{ throw "invalid hostname: $h" }}
+  }}
+  # The destination is computed here - never passed in.
+  $dst = Join-Path ([Environment]::SystemDirectory) 'drivers\etc\hosts'
+  # Latin1 maps every byte to one char, so untouched bytes round-trip.
+  $latin1 = [Text.Encoding]::GetEncoding(28591)
+  $text = $latin1.GetString([IO.File]::ReadAllBytes($dst))
+  $nl = if ($text.Contains("`r`n")) {{ "`r`n" }} else {{ "`n" }}
+  $b = $text.IndexOf($begin, [StringComparison]::Ordinal)
+  $e = $text.IndexOf($end, [StringComparison]::Ordinal)
+  if ($b -ge 0 -and $e -gt $b) {{
+    $after = $e + $end.Length
+    if ($after -lt $text.Length -and $text[$after] -eq "`r") {{ $after++ }}
+    if ($after -lt $text.Length -and $text[$after] -eq "`n") {{ $after++ }}
+    $text = $text.Substring(0, $b) + $text.Substring($after)
+  }}
+  if ($hosts.Count -gt 0) {{
+    if ($text.Length -gt 0 -and -not $text.EndsWith("`n")) {{ $text += $nl }}
+    $block = $begin + $nl
+    foreach ($h in $hosts) {{ $block += "127.0.0.1 " + $h + $nl }}
+    $block += $end + $nl
+    $text += $block
+  }}
+  # Atomic replace: write every byte first, then move over the original.
+  $tmp = $dst + '.bountylab-new'
+  [IO.File]::WriteAllBytes($tmp, $latin1.GetBytes($text))
+  $item = Get-Item -LiteralPath $dst -Force
+  if ($item.IsReadOnly) {{ $item.IsReadOnly = $false }}
+  Move-Item -LiteralPath $tmp -Destination $dst -Force
+  exit 0
+}} catch {{
+  if ($tmp -and (Test-Path -LiteralPath $tmp)) {{ Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }}
+  [Console]::Error.WriteLine($_.Exception.Message)
+  exit 1
+}}"#
+    );
+    run_elevated_script(&inner)
 }
 
+/// Ask Windows for elevation (UAC), run the script and wait for it.
 #[cfg(windows)]
-fn run_elevated_copy(src: &Path, dest: &Path) -> Result<(), String> {
-    let src_s = ps_single_quote(&src.to_string_lossy());
-    let dst_s = ps_single_quote(&dest.to_string_lossy());
-    // Fixed script: copy our staged file over the hosts file.
-    let inner = format!(
-        "$src = '{src_s}'; $dst = '{dst_s}'; \
-         try {{ Copy-Item -LiteralPath $src -Destination $dst -Force -ErrorAction Stop; exit 0 }} \
-         catch {{ [Console]::Error.WriteLine($_.Exception.Message); exit 1 }}"
-    );
-    let encoded = base64_utf16le(&inner);
-    // Outer: ask Windows for elevation (UAC) and wait for the result.
-    // Everything here is fixed text + base64 (charset [A-Za-z0-9+/=]).
+fn run_elevated_script(inner: &str) -> Result<(), String> {
+    let encoded = base64_utf16le(inner);
+    // Outer: everything here is fixed text + base64 ([A-Za-z0-9+/=]).
     let outer = format!(
         "$p = Start-Process -FilePath powershell.exe -Verb RunAs -Wait -PassThru \
          -ErrorAction Stop -ArgumentList '-NoProfile','-WindowStyle','Hidden','-EncodedCommand','{encoded}'; \
@@ -355,6 +469,64 @@ mod tests {
         let back = remove_block(&with);
         assert!(back.contains("# user comment"));
         assert!(!back.contains("hello.bountylab.local"));
+    }
+
+    #[test]
+    fn update_block_keeps_newline_style() {
+        let hosts = vec!["hello.bountylab.local".to_string()];
+        // LF file -> LF block
+        let lf = "127.0.0.1 localhost\n";
+        let out = update_block(lf, &hosts);
+        assert!(out.starts_with(lf));
+        assert!(
+            out.contains(
+                "# BEGIN BOUNTYLAB MANAGED\n127.0.0.1 hello.bountylab.local\n# END BOUNTYLAB MANAGED\n"
+            ),
+            "{out:?}"
+        );
+        // CRLF file -> CRLF block, and the line ending after END is consumed
+        let crlf = "127.0.0.1 localhost\r\n";
+        let out = update_block(crlf, &hosts);
+        assert!(out.starts_with(crlf));
+        assert!(
+            out.contains(
+                "MANAGED\r\n127.0.0.1 hello.bountylab.local\r\n# END BOUNTYLAB MANAGED\r\n"
+            ),
+            "{out:?}"
+        );
+        // Applying again changes nothing (idempotent)
+        assert_eq!(update_block(&out, &hosts), out);
+    }
+
+    #[test]
+    fn update_block_without_end_marker_appends() {
+        let hosts = vec!["a.bountylab.local".to_string()];
+        let text = "# BEGIN BOUNTYLAB MANAGED\n127.0.0.1 stale.bountylab.local\n";
+        let out = update_block(text, &hosts);
+        assert!(out.contains("a.bountylab.local"));
+        // A block without END is never cut - the old text stays untouched.
+        assert!(out.contains("stale.bountylab.local"));
+    }
+
+    #[test]
+    fn update_block_empty_list_removes_it() {
+        let hosts = vec!["a.bountylab.local".to_string()];
+        let base = "127.0.0.1 localhost\r\n";
+        let with = update_block(base, &hosts);
+        assert_eq!(update_block(&with, &[]), base);
+        // Nothing to remove: unchanged.
+        assert_eq!(update_block(base, &[]), base);
+    }
+
+    #[test]
+    fn update_block_preserves_non_ascii_outside_the_block() {
+        let hosts = vec!["a.bountylab.local".to_string()];
+        // `café` as Latin1-decoded (U+00E9), like the elevated script sees it.
+        let text = "127.0.0.1 localhost\n# caf\u{e9} machine\n";
+        let out = update_block(text, &hosts);
+        assert!(out.starts_with(text), "{out:?}");
+        assert!(out.contains("caf\u{e9}"));
+        assert_eq!(update_block(&out, &[]), text);
     }
 
     #[cfg(windows)]

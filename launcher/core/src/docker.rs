@@ -336,6 +336,54 @@ pub fn compose_down(compose_file: &Path, project: &str, volumes: bool) -> Result
     run_compose(cmd)
 }
 
+/// `docker compose up -d [--build] [--force-recreate]` for a lab project
+/// described by a rendered compose file. `project_dir` is the lab folder
+/// (relative build paths resolve against it).
+pub fn compose_up_rendered(
+    rendered: &Path,
+    project_dir: &Path,
+    project: &str,
+    build: bool,
+    force_recreate: bool,
+) -> Result<(), LabError> {
+    let mut cmd = compose_command_at(rendered, project_dir, project);
+    cmd.arg("up").arg("-d");
+    if build {
+        cmd.arg("--build");
+    }
+    if force_recreate {
+        cmd.arg("--force-recreate");
+    }
+    run_compose(cmd)
+}
+
+/// `docker compose down [--volumes]` for a rendered lab project.
+pub fn compose_down_rendered(
+    rendered: &Path,
+    project_dir: &Path,
+    project: &str,
+    volumes: bool,
+) -> Result<(), LabError> {
+    let mut cmd = compose_command_at(rendered, project_dir, project);
+    cmd.arg("down");
+    if volumes {
+        cmd.arg("--volumes");
+    }
+    run_compose(cmd)
+}
+
+fn compose_command_at(rendered: &Path, project_dir: &Path, project: &str) -> Command {
+    let mut cmd = Command::new("docker");
+    cmd.arg("compose")
+        .arg("-f")
+        .arg(rendered)
+        .arg("--project-directory")
+        .arg(project_dir)
+        .arg("-p")
+        .arg(project);
+    cmd
+}
+
 fn run_compose(mut cmd: Command) -> Result<(), LabError> {
     let output = crate::process::hidden(&mut cmd)
         .output()
