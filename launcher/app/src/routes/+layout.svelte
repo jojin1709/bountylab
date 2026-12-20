@@ -102,7 +102,7 @@
           <div class="status-sub">127.0.0.1</div>
         </div>
       </div>
-      <span class="version">v0.1.13</span>
+      <span class="version">v0.1.14</span>
     </div>
   </aside>
 

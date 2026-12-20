@@ -11,7 +11,7 @@
 <header class="page-head">
   <div>
     <h1>About</h1>
-    <p class="muted sub">BountyLab v0.1.13 — Hands-on security labs, scoped and scored like a real program.</p>
+    <p class="muted sub">BountyLab v0.1.14 — Hands-on security labs, scoped and scored like a real program.</p>
   </div>
 </header>
 
