@@ -654,7 +654,18 @@ pub async fn hosts_add(state: tauri::State<'_, ExitState>) -> Result<String, Str
     }
 
     let caddyfile = proxy::write_caddyfile(&dir, &routes).map_err(err)?;
-    docker::compose_up(&proxy::proxy_compose(&dir), proxy::PROXY_PROJECT, false, false).map_err(err)?;
+    // The proxy goes through the same render + policy as every lab.
+    let proxy_dir = proxy::proxy_dir(&dir);
+    let proxy_compose = proxy::proxy_compose(&dir);
+    let rendered = launcher_core::run::prepare_compose_path(
+        &proxy_compose,
+        proxy::PROXY_DIR,
+        &proxy_dir,
+        &launcher_core::run::run_root().map_err(err)?,
+    )
+    .map_err(err)?;
+    docker::compose_up_rendered(&rendered, &proxy_dir, proxy::PROXY_PROJECT, false, false)
+        .map_err(err)?;
     Ok(format!(
         "{} hostname(s) routed via {}",
         routes.len(),

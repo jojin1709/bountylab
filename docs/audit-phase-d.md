@@ -86,12 +86,28 @@ All 11 labs started, answered HTTP 200, reproduced an intended vulnerability and
 
 ## Proxy (`labs/_proxy`)
 
-(pending)
+| Item | Result |
+|---|---|
+| Runtime user | `user: "1000:1000"` (the caddy user), Caddy listens on :8080 inside; the host still publishes `127.0.0.1:80` |
+| read-only rootfs | ✅ `read_only: true` |
+| tmpfs | `/data`, `/config` (mode 1777), `/tmp` |
+| sandbox | `no-new-privileges`, `cap_drop: ALL`, `pids_limit: 128`, `mem_limit: 128m`, `cpus: 0.5` |
+| `extra_hosts` | removed (it is forbidden by the shared policy; Docker Desktop resolves `host.docker.internal` natively) |
+| Policy check before start | ✅ CLI and Tauri both call `run::prepare_compose_path` on `_proxy`, then start the rendered file with `--project-directory` |
+| Rendered file revalidated | ✅ (`verify_saved` inside `prepare_compose_path`) |
+| Real start | ✅ `bountylab hosts add --yes` → proxy up, `127.0.0.1:80->8080/tcp` |
+| Routing | ✅ `http://hello.bountylab.local/` → "BountyLab hello lab is running on 127.0.0.1" |
+| Clean shutdown | ✅ `docker compose down` removed the proxy container and network |
+| Tests | ✅ `unsafe_proxy_config_is_refused` (safe config passes; privileged/host-network/host-mount variants are refused); `_proxy` is part of the real-compose policy test |
+
+One operational note: Docker ran out of address pools after many labs had been
+started/stopped (stopped projects keep their networks); removing the unused
+`bountylab-*` networks fixed it.
 
 ## Summary
 
-- Tested: 25 of 25 labs (batches 1-4)
+- Tested: 25 of 25 labs (batches 1-4) + `_proxy`
 - Failing: 0
-- `_proxy` hardening: pending
 - `bountylab doctor` on the repo labs: all 25 labs valid
-- `cargo test --workspace`: 92 tests pass (the policy test renders every lab)
+- `cargo test --workspace`: 93 tests pass (the policy test renders every lab and the proxy)
+- `pnpm check`: 0 errors, 0 warnings

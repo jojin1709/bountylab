@@ -732,7 +732,15 @@ async fn hosts_add(labs_dir: &Path, yes: bool) -> anyhow::Result<()> {
     let caddyfile = proxy::write_caddyfile(labs_dir, &routes)?;
     println!("{} proxy config: {}", tick(), caddyfile.display());
 
-    docker::compose_up(&proxy_compose, proxy::PROXY_PROJECT, false, false)?;
+    // The proxy goes through the same render + policy as every lab.
+    let proxy_dir = proxy::proxy_dir(labs_dir);
+    let rendered = run::prepare_compose_path(
+        &proxy_compose,
+        proxy::PROXY_DIR,
+        &proxy_dir,
+        &run::run_root()?,
+    )?;
+    docker::compose_up_rendered(&rendered, &proxy_dir, proxy::PROXY_PROJECT, false, false)?;
 
     println!();
     println!("{} hostnames are live:", tick());
@@ -780,6 +788,7 @@ async fn hosts_remove(labs_dir: &Path, yes: bool) -> anyhow::Result<()> {
             let proxy_compose = proxy::proxy_compose(labs_dir);
             if proxy_compose.is_file() {
                 docker::compose_down(&proxy_compose, proxy::PROXY_PROJECT, false)?;
+                let _ = run::clear(proxy::PROXY_DIR);
                 println!("{} proxy stopped", tick());
             }
         }

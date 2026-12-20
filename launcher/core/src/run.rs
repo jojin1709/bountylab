@@ -37,12 +37,22 @@ pub fn prepare_compose(lab: &Lab, lab_dir: &Path) -> Result<PathBuf, LabError> {
 
 /// Same as [`prepare_compose`] with an explicit run root (tests).
 pub fn prepare_compose_at(lab: &Lab, lab_dir: &Path, root: &Path) -> Result<PathBuf, LabError> {
-    let compose_file = lab_dir.join("docker-compose.yml");
-    let project = crate::docker::project_name(&lab.id);
-    let rendered = compose::check_and_render_with(&compose_file, Some(&project))?;
+    prepare_compose_path(&lab_dir.join("docker-compose.yml"), &lab.id, lab_dir, root)
+}
+
+/// Render, validate and save any compose file (used by labs and by the
+/// shared proxy). `run_id` names its folder under the run root.
+pub fn prepare_compose_path(
+    compose_file: &Path,
+    run_id: &str,
+    project_dir: &Path,
+    root: &Path,
+) -> Result<PathBuf, LabError> {
+    let project = crate::docker::project_name(run_id);
+    let rendered = compose::check_and_render_with(compose_file, Some(&project))?;
 
     // Always overwrite the run folder (no stale files survive).
-    let dir = run_dir_at(root, &lab.id);
+    let dir = run_dir_at(root, run_id);
     if dir.exists() {
         std::fs::remove_dir_all(&dir).map_err(|source| LabError::RunDir {
             path: dir.clone(),
@@ -60,7 +70,7 @@ pub fn prepare_compose_at(lab: &Lab, lab_dir: &Path, root: &Path) -> Result<Path
     })?;
 
     // Re-read exactly what will be executed and validate those bytes.
-    verify_saved(&file, &rendered, lab_dir)?;
+    verify_saved(&file, &rendered, project_dir)?;
     Ok(file)
 }
 

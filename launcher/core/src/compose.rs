@@ -1279,18 +1279,48 @@ mod tests {
     }
 
     #[test]
+    fn unsafe_proxy_config_is_refused() {
+        let proxy =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../labs/_proxy/docker-compose.yml");
+        if !proxy.exists() {
+            return;
+        }
+        let safe = std::fs::read_to_string(&proxy).expect("read proxy compose");
+        assert_eq!(
+            policy(&safe),
+            Vec::<String>::new(),
+            "the proxy must pass the shared policy"
+        );
+        // Same file with one dangerous setting: refused (no special case).
+        for injected in ["    privileged: true\n", "    network_mode: host\n"] {
+            let unsafe_yaml = safe.replace(
+                "    image: caddy:2-alpine\n",
+                &format!("    image: caddy:2-alpine\n{injected}"),
+            );
+            assert!(
+                !policy(&unsafe_yaml).is_empty(),
+                "the proxy with {injected:?} must be refused"
+            );
+        }
+        // A host bind mount (instead of the Caddyfile) is refused too.
+        let unsafe_yaml = safe.replace("./Caddyfile:/etc/caddy/Caddyfile:ro", "/:/host:ro");
+        assert!(
+            !policy(&unsafe_yaml).is_empty(),
+            "a host mount must be refused"
+        );
+    }
+
+    #[test]
     fn real_compose_files_pass_the_full_policy() {
         if !docker_compose_available() {
             eprintln!("docker compose not available, skipping the real-lab policy check");
             return;
         }
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../labs");
-        // The proxy is infrastructure, not a downloadable lab: it needs
-        // host access for routing, so only its port bindings are checked.
+        // The shared proxy passes the very same policy as the labs.
         let proxy = root.join("_proxy/docker-compose.yml");
         if proxy.exists() {
-            let text = std::fs::read_to_string(&proxy).unwrap();
-            assert_eq!(port_problems(&text).unwrap(), Vec::<String>::new());
+            check_compose_file(&proxy).unwrap_or_else(|e| panic!("_proxy must pass: {e}"));
         }
         // Every real lab must pass the full sandbox policy.
         let mut checked = 0;

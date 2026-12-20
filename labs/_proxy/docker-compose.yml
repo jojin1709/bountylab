@@ -4,11 +4,22 @@
 services:
   proxy:
     image: caddy:2-alpine
+    # Same sandbox policy as the labs (checked before every start).
+    read_only: true
+    tmpfs:
+      - /data:rw,size=16m,mode=1777
+      - /config:rw,size=16m,mode=1777
+      - /tmp
+    # Caddy listens on 8080 inside (published on host :80) so it can run
+    # as its unprivileged user.
+    user: "1000:1000"
     ports:
-      - "127.0.0.1:80:80"
+      - "127.0.0.1:80:8080"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
-    extra_hosts:
-      # lets the container reach host-published loopback ports of labs
-      - "host.docker.internal:host-gateway"
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    pids_limit: 128
+    mem_limit: 128m
+    cpus: 0.5
     restart: unless-stopped
