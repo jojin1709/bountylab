@@ -371,6 +371,14 @@ async fn doctor(labs_dir: &Path) -> anyhow::Result<()> {
             drop(listener);
             println!("{} port 80 on 127.0.0.1: free (proxy can start)", tick());
         }
+        Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied => {
+            // Non-root users cannot bind port 80 directly; Docker publishes
+            // it for the proxy container anyway.
+            println!(
+                "{} port 80 on 127.0.0.1: needs admin to bind directly (Docker publishes it anyway)",
+                "[--]".dimmed()
+            );
+        }
         Err(err) => {
             let proxy_up = proxy::proxy_running().await.unwrap_or(false);
             if proxy_up {
