@@ -3,6 +3,10 @@
 # or that skips the sandbox settings below.
 services:
   web:
+    # Read-only rootfs; only temporary dirs are writable.
+    read_only: true
+    tmpfs:
+      - /tmp
     build: ./src
     ports:
       - "127.0.0.1:18092:18092"

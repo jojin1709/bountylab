@@ -66,13 +66,32 @@ Notes:
 
 (pending)
 
+## Batch 4 - remaining labs
+
+| Lab | Port | start | HTTP | non-root | read-only | tmpfs | Exploit reproduced |
+|---|---|---|---|---|---|---|---|
+| authgate | 18101 | ✅ | 200 | ✅ node | ✅ | `/tmp`, `/app/uploads` (1777) | ✅ PKCE downgrade → admin flag |
+| cloudcorp | 18092 | ✅ | 200 | ✅ node | ✅ | `/tmp` | ✅ scope escalation → flag |
+| dirvault | 18100 | ✅ | 200 | ✅ node | ✅ | `/tmp` | ✅ LDAP login bypass → flag |
+| edgefiles | 18106 | ✅ | 200 | n/a nginx / ✅ node app | ✅ web + app | web: `/var/cache/nginx`, `/var/run`, `/tmp`; app: `/tmp` | ✅ alias traversal → flag |
+| mailforge | 18099 | ✅ | 200 | ✅ node | ✅ | `/tmp`, `/app/uploads` (1777) | ✅ EJS SSTI (`7*7` = 49) |
+| notelocker | 18087 | ✅ | 200 | ✅ app (uid 10001) | ✅ | `/tmp` | ✅ Jinja SSTI (`7*7` = 49) |
+| proxyhop | 18103 | ✅ | 200 | ✅ node | ✅ | `/tmp` | ✅ CL.TE smuggling → flag |
+| snippetly | 18096 | ✅ | 200 | ✅ node | ✅ | `/tmp` | ✅ admin key in the JS bundle |
+| socketchat | 18098 | ✅ | 200 | ✅ node | ✅ | `/tmp` | ✅ staff channel history over WS |
+| takedown | 18104 | ✅ | 200 | ✅ node | ✅ | `/tmp` | ✅ takeover → session theft → flag |
+| taskhive | 18085 | ✅ | 200 | ✅ node | ✅ | `/tmp` | ✅ introspection `debugDump` → flag |
+
+All 11 labs started, answered HTTP 200, reproduced an intended vulnerability and stopped.
+
 ## Proxy (`labs/_proxy`)
 
 (pending)
 
 ## Summary
 
-- Tested: 14 of 25 (batch 1: 6, batch 2: 5, batch 3: 3)
+- Tested: 25 of 25 labs (batches 1-4)
 - Failing: 0
-- `bountylab doctor` on the repo labs: all 25 labs valid, every check passed
+- `_proxy` hardening: pending
+- `bountylab doctor` on the repo labs: all 25 labs valid
 - `cargo test --workspace`: 92 tests pass (the policy test renders every lab)
