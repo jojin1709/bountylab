@@ -69,9 +69,9 @@
     (async () => {
       loading = true;
       try {
-        labs = await api.listLabs(settings.labsDir);
+        labs = await api.listLabs();
         details = await Promise.all(
-          labs.map((lab) => api.labDetail(settings.labsDir, lab.id))
+          labs.map((lab) => api.labDetail(lab.id))
         );
       } catch (error) {
         toast('error', errorText(error));

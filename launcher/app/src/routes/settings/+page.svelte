@@ -18,7 +18,6 @@
   import {
     copy,
     errorText,
-    setLabsDir,
     setStopLabsOnExit,
     setTheme,
     settings,
@@ -26,7 +25,6 @@
     type Theme
   } from '$lib/state.svelte';
 
-  let dirInput = $state('');
   let engine = $state<EngineStatus | null>(null);
   let hostsInfo = $state<HostsStatus | null>(null);
   let hostsArmed = $state<'add' | 'remove' | null>(null);
@@ -45,7 +43,6 @@
 
   $effect(() => {
     if (settings.loaded) {
-      dirInput = settings.labsDir;
       refresh();
     }
   });
@@ -60,17 +57,7 @@
 
   async function refresh() {
     engine = await api.engineStatus().catch(() => null);
-    if (settings.labsDir) {
-      hostsInfo = await api.hostsStatus(settings.labsDir).catch(() => null);
-    }
-  }
-
-  function saveDir(event: SubmitEvent) {
-    event.preventDefault();
-    if (!dirInput.trim()) return;
-    setLabsDir(dirInput.trim());
-    toast('ok', 'labs folder updated');
-    refresh();
+    hostsInfo = await api.hostsStatus().catch(() => null);
   }
 
   async function hostsAction(kind: 'add' | 'remove') {
@@ -83,8 +70,8 @@
     try {
       const message =
         kind === 'add'
-          ? await api.hostsAdd(settings.labsDir)
-          : await api.hostsRemove(settings.labsDir);
+          ? await api.hostsAdd()
+          : await api.hostsRemove();
       toast('ok', message);
       await refresh();
     } catch (error) {
@@ -96,7 +83,7 @@
     updating = true;
     updateStage = 'checking the signed index…';
     try {
-      const report = await api.updateLabs(settings.labsDir);
+      const report = await api.updateLabs();
       toast(
         'ok',
         report.updated.length
@@ -126,7 +113,7 @@
 
   async function stopAll() {
     try {
-      toast('ok', await api.stopAllLabs(settings.labsDir));
+      toast('ok', await api.stopAllLabs());
     } catch (error) {
       toast('error', errorText(error));
     }
@@ -142,11 +129,11 @@
 
 <section class="card section">
   <h2>Labs folder</h2>
-  <form class="row" onsubmit={saveDir}>
-    <input class="input" bind:value={dirInput} placeholder="C:\path\to\labs" />
-    <button class="btn btn-primary" type="submit">Save</button>
-  </form>
-  <p class="muted small">Where your lab folders live. The CLI and the app share the same folder.</p>
+  <p class="mono small path">{settings.labsDir || '(resolving…)'}</p>
+  <p class="muted small">
+    Resolved by the app at startup (the WebView can't change it). Set
+    <code>BOUNTYLAB_LABS_DIR</code> before launching to use another folder.
+  </p>
 </section>
 
 <section class="card section">
@@ -335,11 +322,6 @@
     font-size: 13px;
     font-weight: 650;
     margin: 18px 0 8px;
-  }
-  .row {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 8px;
   }
   .row-buttons {
     display: flex;

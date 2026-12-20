@@ -116,34 +116,33 @@ export interface SystemStatus {
 }
 
 export const api = {
-  defaultLabsDir: () => invoke<string>('default_labs_dir'),
-  listLabs: (labsDir: string) => invoke<LabSummary[]>('list_labs', { labsDir }),
-  labDetail: (labsDir: string, id: string) => invoke<LabDetail>('lab_detail', { labsDir, id }),
+  labsDir: () => invoke<string>('labs_dir'),
+  listLabs: () => invoke<LabSummary[]>('list_labs'),
+  labDetail: (id: string) => invoke<LabDetail>('lab_detail', { id }),
   engineStatus: () => invoke<EngineStatus>('engine_status'),
   labState: (id: string) => invoke<string>('lab_state', { id }),
-  startLab: (labsDir: string, id: string) => invoke<string>('start_lab', { labsDir, id }),
+  startLab: (id: string) => invoke<string>('start_lab', { id }),
   stopLab: (id: string) => invoke<string>('stop_lab', { id }),
-  resetLab: (labsDir: string, id: string) => invoke<string>('reset_lab', { labsDir, id }),
+  resetLab: (id: string) => invoke<string>('reset_lab', { id }),
   labLogs: (id: string, tail: number) => invoke<string>('lab_logs', { id, tail }),
-  revealHint: (labsDir: string, id: string) => invoke<HintView | null>('reveal_hint', { labsDir, id }),
-  submitFlag: (labsDir: string, id: string, flag: string) =>
-    invoke<SubmitResult>('submit_flag', { labsDir, id, flag }),
-  labSolution: (labsDir: string, id: string, giveUp: boolean) =>
-    invoke<string>('lab_solution', { labsDir, id, giveUp }),
-  reportTemplate: (labsDir: string, id: string) =>
-    invoke<string>('report_template', { labsDir, id }),
-  hostsStatus: (labsDir: string) => invoke<HostsStatus>('hosts_status', { labsDir }),
-  hostsAdd: (labsDir: string) => invoke<string>('hosts_add', { labsDir }),
-  hostsRemove: (labsDir: string) => invoke<string>('hosts_remove', { labsDir }),
-  updateLabs: (labsDir: string) => invoke<UpdateView>('update_labs', { labsDir }),
+  revealHint: (id: string) => invoke<HintView | null>('reveal_hint', { id }),
+  submitFlag: (id: string, flag: string) =>
+    invoke<SubmitResult>('submit_flag', { id, flag }),
+  labSolution: (id: string, giveUp: boolean) =>
+    invoke<string>('lab_solution', { id, giveUp }),
+  reportTemplate: (id: string) => invoke<string>('report_template', { id }),
+  hostsStatus: () => invoke<HostsStatus>('hosts_status'),
+  hostsAdd: () => invoke<string>('hosts_add'),
+  hostsRemove: () => invoke<string>('hosts_remove'),
+  updateLabs: () => invoke<UpdateView>('update_labs'),
   systemStatus: () => invoke<SystemStatus>('system_status'),
   writeWslconfig: () => invoke<string>('write_wslconfig'),
   installDocker: () => invoke<string>('install_docker'),
   startDockerEngine: () => invoke<string>('start_docker_engine'),
   checkAppUpdate: () => invoke<AppUpdate>('check_app_update'),
-  setExitBehavior: (labsDir: string, stopLabs: boolean) =>
-    invoke<void>('set_exit_behavior', { labsDir, stopLabs }),
-  stopAllLabs: (labsDir: string) => invoke<string>('stop_all_labs', { labsDir }),
+  setExitBehavior: (stopLabs: boolean) =>
+    invoke<void>('set_exit_behavior', { stopLabs }),
+  stopAllLabs: () => invoke<string>('stop_all_labs'),
   privacyPolicy: () => invoke<string>('privacy_policy'),
   termsOfUse: () => invoke<string>('terms_of_use')
 };

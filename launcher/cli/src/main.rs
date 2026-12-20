@@ -6,7 +6,7 @@ use colored::Colorize;
 use launcher_core::docker::{self, LabState};
 use launcher_core::{
     Lab, LabError, compose, find_lab, find_labs_dir, hosts, load_all, load_all_with_dirs, progress,
-    proxy, update,
+    proxy, run, update,
 };
 
 #[derive(Parser)]
@@ -120,7 +120,7 @@ fn main() -> ExitCode {
 async fn run(cli: Cli) -> anyhow::Result<()> {
     let labs_dir = resolve_dir(cli.dir)?;
     match cli.command {
-        Command::List => list(&labs_dir)?,
+        Command::List => list(&labs_dir).await?,
         Command::Doctor => doctor(&labs_dir).await?,
         Command::Info { lab } => info(&labs_dir, &lab)?,
         Command::Start { lab } => start(&labs_dir, &lab).await?,
@@ -173,7 +173,7 @@ fn compose_path(lab_dir: &Path) -> Result<PathBuf, LabError> {
     }
 }
 
-fn list(labs_dir: &Path) -> anyhow::Result<()> {
+async fn list(labs_dir: &Path) -> anyhow::Result<()> {
     let labs = load_all(labs_dir)?;
     if labs.is_empty() {
         println!("No labs found in {}", labs_dir.display());
@@ -231,6 +231,14 @@ fn list(labs_dir: &Path) -> anyhow::Result<()> {
         labs.iter().map(|l| l.total_points()).sum::<u32>(),
         progress.as_ref().map(|p| p.total_points()).unwrap_or(0)
     );
+    // Docker is needed to run anything: say it plainly.
+    if docker::engine_version().await.is_err() {
+        println!(
+            "{}",
+            "[!!] Docker is not reachable - start Docker Desktop first, then `bountylab start <lab>`"
+                .yellow()
+        );
+    }
     Ok(())
 }
 
@@ -282,13 +290,33 @@ async fn doctor(labs_dir: &Path) -> anyhow::Result<()> {
         }
     }
 
+    // Remove run files of labs that are not running anymore.
+    if let Ok(labs) = load_all(labs_dir) {
+        for lab in &labs {
+            let project = docker::project_name(&lab.id);
+            let running = docker::project_containers(&project)
+                .await
+                .map(|containers| docker::derive_state(&containers) == docker::LabState::Running)
+                .unwrap_or(false);
+            let stale = run::run_dir(&lab.id)
+                .map(|dir| dir.exists())
+                .unwrap_or(false);
+            if !running && stale {
+                let _ = run::clear(&lab.id);
+                println!("{} removed stale run files for '{}'", tick(), lab.name);
+            }
+        }
+    }
+
     // Docker engine (Docker API)
     match docker::engine_version().await {
         Ok(version) => println!("{} docker engine: {version}", tick()),
         Err(err) => {
             failures += 1;
             println!("{} docker engine: {}", cross(), err.to_string().red());
-            println!("   hint: install and start Docker Desktop, then re-run doctor");
+            println!(
+                "   hint: start Docker Desktop first (install it if needed), then re-run doctor"
+            );
         }
     }
 
@@ -526,7 +554,9 @@ async fn start(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
         tick(),
         lab.name.bold()
     );
-    docker::compose_up(&compose_file, &project, true, false)?;
+    // Save the rendered config (what Docker actually reads) and run that.
+    let rendered = run::prepare_compose(&lab, &lab_dir)?;
+    docker::compose_up_rendered(&rendered, &lab_dir, &project, true, false)?;
     report_running(&lab, &project).await
 }
 
@@ -582,6 +612,8 @@ async fn stop(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
         return Ok(());
     }
     let stopped = docker::stop_project(&project).await?;
+    // The rendered config is only valid while the lab runs.
+    run::clear(&lab.id)?;
     println!(
         "{} stopped {stopped} container(s) of '{}'",
         tick(),
@@ -604,8 +636,11 @@ async fn reset(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
         lab.name.bold()
     );
     docker::compose_down(&compose_file, &project, true)?;
+    // Drop the old rendered config, then re-render and start.
+    run::clear(&lab.id)?;
+    let rendered = run::prepare_compose(&lab, &lab_dir)?;
     // Force-recreate so compose-file changes are picked up by a reset.
-    docker::compose_up(&compose_file, &project, true, true)?;
+    docker::compose_up_rendered(&rendered, &lab_dir, &project, true, true)?;
     report_running(&lab, &project).await
 }
 
@@ -689,7 +724,7 @@ async fn hosts_add(labs_dir: &Path, yes: bool) -> anyhow::Result<()> {
             println!("{} aborted (nothing changed)", cross());
             return Ok(());
         }
-        hosts::write_hosts(&updated)?;
+        hosts::write_managed(&hostnames)?;
         println!("{} hosts entries written", tick());
     }
 
@@ -697,7 +732,15 @@ async fn hosts_add(labs_dir: &Path, yes: bool) -> anyhow::Result<()> {
     let caddyfile = proxy::write_caddyfile(labs_dir, &routes)?;
     println!("{} proxy config: {}", tick(), caddyfile.display());
 
-    docker::compose_up(&proxy_compose, proxy::PROXY_PROJECT, false, false)?;
+    // The proxy goes through the same render + policy as every lab.
+    let proxy_dir = proxy::proxy_dir(labs_dir);
+    let rendered = run::prepare_compose_path(
+        &proxy_compose,
+        proxy::PROXY_DIR,
+        &proxy_dir,
+        &run::run_root()?,
+    )?;
+    docker::compose_up_rendered(&rendered, &proxy_dir, proxy::PROXY_PROJECT, false, false)?;
 
     println!();
     println!("{} hostnames are live:", tick());
@@ -735,7 +778,7 @@ async fn hosts_remove(labs_dir: &Path, yes: bool) -> anyhow::Result<()> {
             println!("{} aborted (nothing changed)", cross());
             return Ok(());
         }
-        hosts::write_hosts(&updated)?;
+        hosts::write_managed(&[])?;
         println!("{} hosts entries removed (reversible)", tick());
     }
 
@@ -745,6 +788,7 @@ async fn hosts_remove(labs_dir: &Path, yes: bool) -> anyhow::Result<()> {
             let proxy_compose = proxy::proxy_compose(labs_dir);
             if proxy_compose.is_file() {
                 docker::compose_down(&proxy_compose, proxy::PROXY_PROJECT, false)?;
+                let _ = run::clear(proxy::PROXY_DIR);
                 println!("{} proxy stopped", tick());
             }
         }
@@ -890,12 +934,12 @@ fn progress_path() -> anyhow::Result<PathBuf> {
 fn hint(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
     let (lab, _lab_dir) = load_lab(labs_dir, id)?;
     let path = progress_path()?;
-    let mut store = progress::Progress::load_from(&path)?;
+    // Locked read-modify-write: the GUI may be writing the same file.
+    let revealed = progress::Progress::update_with(&path, |store| store.reveal_hint(&lab))?;
 
-    match store.reveal_hint(&lab) {
+    match revealed {
         Some((index, total)) => {
             let hint = &lab.hints[index];
-            store.save_to(&path)?;
             println!(
                 "{} hint {} of {} for '{}' (bug: {})",
                 tick(),
@@ -916,7 +960,7 @@ fn hint(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
             "{} no more hints for '{}' ({} of {} revealed)",
             tick(),
             lab.name,
-            store.lab(&lab.id).hints_revealed,
+            lab.hints.len(),
             lab.hints.len()
         ),
     }
@@ -926,7 +970,6 @@ fn hint(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
 fn submit(labs_dir: &Path, id: &str, flag: &str) -> anyhow::Result<()> {
     let (lab, _lab_dir) = load_lab(labs_dir, id)?;
     let path = progress_path()?;
-    let mut store = progress::Progress::load_from(&path)?;
 
     let Some(bug) = progress::match_flag(&lab, flag) else {
         anyhow::bail!(
@@ -934,11 +977,16 @@ fn submit(labs_dir: &Path, id: &str, flag: &str) -> anyhow::Result<()> {
             lab.name
         );
     };
-    if !store.mark_found(&lab.id, &bug.id, bug.points) {
+    // Locked read-modify-write: the GUI may be writing the same file.
+    let (newly_found, lab_progress, complete) = progress::Progress::update_with(&path, |store| {
+        let newly_found = store.mark_found(&lab.id, &bug.id, bug.points);
+        let lab_progress = store.lab(&lab.id);
+        (newly_found, lab_progress, store.lab_complete(&lab))
+    })?;
+    if !newly_found {
         println!("{} bug '{}' was already found", tick(), bug.id);
         return Ok(());
     }
-    store.save_to(&path)?;
 
     println!(
         "{} correct flag! {} '{}' (+{} points)",
@@ -947,7 +995,6 @@ fn submit(labs_dir: &Path, id: &str, flag: &str) -> anyhow::Result<()> {
         bug.id,
         bug.points
     );
-    let lab_progress = store.lab(&lab.id);
     println!(
         "  '{}': {}/{} bugs found, {} points",
         lab.name,
@@ -955,7 +1002,7 @@ fn submit(labs_dir: &Path, id: &str, flag: &str) -> anyhow::Result<()> {
         lab.bugs.len(),
         lab_progress.points()
     );
-    if store.lab_complete(&lab) {
+    if complete {
         println!(
             "{} lab complete! run `bountylab solution {}` for the writeup",
             tick(),
@@ -968,7 +1015,7 @@ fn submit(labs_dir: &Path, id: &str, flag: &str) -> anyhow::Result<()> {
 fn solution(labs_dir: &Path, id: &str, give_up: bool, yes: bool) -> anyhow::Result<()> {
     let (lab, lab_dir) = load_lab(labs_dir, id)?;
     let path = progress_path()?;
-    let mut store = progress::Progress::load_from(&path)?;
+    let store = progress::Progress::load_from(&path)?;
 
     let file = lab_dir.join("solution.md");
     if !file.is_file() {
@@ -997,8 +1044,8 @@ fn solution(labs_dir: &Path, id: &str, give_up: bool, yes: bool) -> anyhow::Resu
         }
     }
 
-    store.unlock_solution(&lab.id);
-    store.save_to(&path)?;
+    // Locked write: record the unlock.
+    progress::Progress::update_with(&path, |store| store.unlock_solution(&lab.id))?;
     let text = std::fs::read_to_string(&file)?;
     println!("{text}");
     Ok(())

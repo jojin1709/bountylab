@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:22-alpine
 WORKDIR /app
 
 COPY package.json ./
@@ -6,6 +6,9 @@ RUN npm install --omit=dev
 
 COPY *.js ./
 COPY keys ./keys
+
+# Unprivileged runtime user.
+USER node
 
 EXPOSE 3000
 CMD ["node", "server.js"]

@@ -9,6 +9,16 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(commands::ExitState::default())
+        .setup(|app| {
+            // Resolve the labs folder once, in Rust. The WebView never
+            // chooses it.
+            let dir = commands::resolve_labs_dir(app.handle());
+            let state = app.state::<commands::ExitState>();
+            if let Ok(mut slot) = state.labs_dir.lock() {
+                *slot = dir;
+            }
+            Ok(())
+        })
         .on_window_event(|window, event| {
             // Closing the window always quits the app. When the user asked
             // for it, running labs are stopped first (never left behind).
@@ -33,7 +43,7 @@ pub fn run() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            commands::default_labs_dir,
+            commands::labs_dir,
             commands::list_labs,
             commands::lab_detail,
             commands::engine_status,

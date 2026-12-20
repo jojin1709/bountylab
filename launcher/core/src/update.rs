@@ -58,7 +58,7 @@ async fn get_bytes(
     token: Option<&str>,
 ) -> Result<Vec<u8>, LabError> {
     let request = authorized(client.get(url), url, token);
-    let response = request.send().await.map_err(|e| LabError::UpdateFetch {
+    let mut response = request.send().await.map_err(|e| LabError::UpdateFetch {
         detail: format!("{url}: {e}"),
     })?;
     if !response.status().is_success() {
@@ -66,10 +66,26 @@ async fn get_bytes(
             detail: format!("{url}: HTTP {}", response.status()),
         });
     }
-    let bytes = response.bytes().await.map_err(|e| LabError::UpdateFetch {
+    if let Some(length) = response.content_length()
+        && length > MAX_DOWNLOAD_BYTES
+    {
+        return Err(LabError::ArchiveInvalid {
+            detail: format!("download is {length} bytes (max {MAX_DOWNLOAD_BYTES})"),
+        });
+    }
+    // Stream the body and abort as soon as the cap is exceeded.
+    let mut data: Vec<u8> = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|e| LabError::UpdateFetch {
         detail: format!("{url}: {e}"),
-    })?;
-    Ok(bytes.to_vec())
+    })? {
+        if data.len() as u64 + chunk.len() as u64 > MAX_DOWNLOAD_BYTES {
+            return Err(LabError::ArchiveInvalid {
+                detail: format!("download exceeds the {MAX_DOWNLOAD_BYTES}-byte limit"),
+            });
+        }
+        data.extend_from_slice(&chunk);
+    }
+    Ok(data)
 }
 
 /// Attach a bearer token only for GitHub URLs (never for third-party hosts).
@@ -168,6 +184,8 @@ pub async fn fetch_update(
     labs_dir: &Path,
     force: bool,
 ) -> Result<UpdateReport, LabError> {
+    // An interrupted update may have left staging folders or a half swap.
+    cleanup_stale(labs_dir);
     let client = reqwest::Client::builder()
         .user_agent(concat!("bountylab/", env!("CARGO_PKG_VERSION")))
         .build()
@@ -208,6 +226,9 @@ async fn install_lab(
     labs_dir: &Path,
     token: Option<&str>,
 ) -> Result<(), LabError> {
+    // An index controls this id: never let it name a path.
+    validate_lab_id(&entry.id)?;
+
     let bytes = get_bytes(client, &entry.archive_url, token).await?;
     let digest = sha256_hex_bytes(&bytes);
     if !digest.eq_ignore_ascii_case(&entry.archive_sha256) {
@@ -239,15 +260,74 @@ async fn install_lab(
     }
 
     let target = labs_dir.join(&entry.id);
-    if target.exists() {
-        std::fs::remove_dir_all(&target).map_err(|e| LabError::ArchiveInvalid {
-            detail: format!("could not replace {}: {e}", target.display()),
+    swap_in(&staging, &target)?;
+    Ok(())
+}
+
+/// A lab id from the index must be a plain slug (no separators, no `..`).
+pub fn validate_lab_id(id: &str) -> Result<(), LabError> {
+    if crate::lab::is_slug(id) {
+        Ok(())
+    } else {
+        Err(LabError::ArchiveInvalid {
+            detail: format!("invalid lab id {id:?} in the index (must be a slug)"),
+        })
+    }
+}
+
+/// Replace `target` with `staging`, keeping the old lab until the new one is
+/// in place (and restoring it if the swap fails).
+pub fn swap_in(staging: &Path, target: &Path) -> Result<(), LabError> {
+    let backup = PathBuf::from(format!("{}.bak", target.display()));
+    let _ = std::fs::remove_dir_all(&backup);
+    let had_old = target.exists();
+    if had_old {
+        std::fs::rename(target, &backup).map_err(|e| LabError::ArchiveInvalid {
+            detail: format!("could not move the old lab {} aside: {e}", target.display()),
         })?;
     }
-    std::fs::rename(&staging, &target).map_err(|e| LabError::ArchiveInvalid {
-        detail: format!("could not move staged lab into place: {e}"),
-    })?;
+    if let Err(error) = std::fs::rename(staging, target) {
+        // Put the old lab back: a failed update must not delete it.
+        if had_old {
+            let _ = std::fs::rename(&backup, target);
+        }
+        return Err(LabError::ArchiveInvalid {
+            detail: format!("could not move the staged lab into place: {error}"),
+        });
+    }
+    if had_old {
+        let _ = std::fs::remove_dir_all(&backup);
+    }
     Ok(())
+}
+
+/// Remove leftovers of an interrupted update: stale staging folders, and
+/// `.bak` folders (restored when the lab itself is missing).
+pub fn cleanup_stale(labs_dir: &Path) {
+    let Ok(entries) = std::fs::read_dir(labs_dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let Ok(file_type) = entry.file_type() else {
+            continue;
+        };
+        if !file_type.is_dir() {
+            continue;
+        }
+        let name = entry.file_name().to_string_lossy().to_string();
+        let path = entry.path();
+        if name.starts_with('.') && name.ends_with("-staging") {
+            let _ = std::fs::remove_dir_all(&path);
+        } else if let Some(target_name) = name.strip_suffix(".bak") {
+            let target = labs_dir.join(target_name);
+            if target.exists() {
+                let _ = std::fs::remove_dir_all(&path);
+            } else {
+                // The swap was interrupted: put the old lab back.
+                let _ = std::fs::rename(&path, &target);
+            }
+        }
+    }
 }
 
 fn archive_err(e: impl std::fmt::Display) -> LabError {
@@ -278,14 +358,33 @@ fn safe_join(dest: &Path, entry: &Path) -> Option<PathBuf> {
     pushed.then_some(out)
 }
 
+/// Hard limits for downloaded lab archives (a lab is a few hundred KB).
+pub const MAX_DOWNLOAD_BYTES: u64 = 50 * 1024 * 1024;
+/// Maximum total uncompressed size of one lab archive.
+pub const MAX_EXTRACTED_BYTES: u64 = 200 * 1024 * 1024;
+/// Maximum number of files in one lab archive.
+pub const MAX_EXTRACTED_FILES: usize = 5000;
+
 /// Extract a tar.gz archive, only regular files and directories, and
-/// only inside `dest`.
+/// only inside `dest`, with the default size/file limits.
 pub fn extract_tar_gz(bytes: &[u8], dest: &Path) -> Result<(), LabError> {
+    extract_tar_gz_limited(bytes, dest, MAX_EXTRACTED_BYTES, MAX_EXTRACTED_FILES)
+}
+
+/// Like [`extract_tar_gz`] with explicit limits (tests, future tuning).
+pub fn extract_tar_gz_limited(
+    bytes: &[u8],
+    dest: &Path,
+    max_total_bytes: u64,
+    max_files: usize,
+) -> Result<(), LabError> {
     let decoder = flate2::read::GzDecoder::new(bytes);
     let mut archive = tar::Archive::new(decoder);
     let entries = archive.entries().map_err(archive_err)?;
+    let mut total_bytes: u64 = 0;
+    let mut file_count: usize = 0;
     for entry in entries {
-        let mut entry = entry.map_err(archive_err)?;
+        let entry = entry.map_err(archive_err)?;
         let path = entry.path().map_err(archive_err)?.into_owned();
         let out = match safe_join(dest, &path) {
             Some(out) => out,
@@ -306,10 +405,32 @@ pub fn extract_tar_gz(bytes: &[u8], dest: &Path) -> Result<(), LabError> {
         if kind.is_dir() {
             std::fs::create_dir_all(&out).map_err(archive_err)?;
         } else if kind.is_file() {
+            // Count before writing: a gzip bomb is refused early.
+            file_count += 1;
+            if file_count > max_files {
+                return Err(LabError::ArchiveInvalid {
+                    detail: format!("archive has more than {max_files} files"),
+                });
+            }
+            let remaining = max_total_bytes.saturating_sub(total_bytes);
             if let Some(parent) = out.parent() {
                 std::fs::create_dir_all(parent).map_err(archive_err)?;
             }
-            entry.unpack(&out).map_err(archive_err)?;
+            // Count the bytes actually written (a header can lie).
+            let mut limited = std::io::Read::take(entry, remaining + 1);
+            let mut file = std::fs::File::create(&out).map_err(archive_err)?;
+            let written = std::io::copy(&mut limited, &mut file).map_err(archive_err)?;
+            total_bytes = total_bytes.saturating_add(written);
+            if written > remaining {
+                drop(file);
+                let _ = std::fs::remove_file(&out);
+                return Err(LabError::ArchiveInvalid {
+                    detail: format!(
+                        "archive expands to more than {} MiB",
+                        max_total_bytes / (1024 * 1024)
+                    ),
+                });
+            }
         }
         // Links, devices and other special entries are skipped.
     }
@@ -328,6 +449,88 @@ pub fn sha256_hex_bytes(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn index_ids_must_be_slugs() {
+        for bad in ["../x", "..", "a/b", "a\\b", "C:/x", "", "-x", "Upper"] {
+            assert!(validate_lab_id(bad).is_err(), "{bad:?} must be refused");
+        }
+        for good in ["paynest", "hello", "lab-2"] {
+            assert!(validate_lab_id(good).is_ok(), "{good:?} must pass");
+        }
+    }
+
+    #[test]
+    fn extraction_limits_stop_a_gzip_bomb() {
+        let dir = std::env::temp_dir().join(format!("bountylab-bomb-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        // 1 MiB of zeros compresses to almost nothing.
+        let big = vec![0u8; 1024 * 1024];
+        let bytes = archive(&[("bomb.bin", &big)]);
+        let error =
+            extract_tar_gz_limited(&bytes, &dir, 1024, 100).expect_err("bomb must be refused");
+        assert!(
+            error.to_string().contains("expands to more than"),
+            "{error}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn extraction_limits_stop_too_many_files() {
+        let dir = std::env::temp_dir().join(format!("bountylab-many-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let bytes = archive(&[("a.txt", b"a"), ("b.txt", b"b"), ("c.txt", b"c")]);
+        let error = extract_tar_gz_limited(&bytes, &dir, MAX_EXTRACTED_BYTES, 2)
+            .expect_err("3 files with a limit of 2 must be refused");
+        assert!(error.to_string().contains("more than 2 files"), "{error}");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn failed_swap_restores_the_old_lab() {
+        let base = std::env::temp_dir().join(format!("bountylab-swap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        let target = base.join("paynest");
+        std::fs::create_dir_all(&target).expect("old lab");
+        std::fs::write(target.join("lab.yml"), "id: paynest\n").expect("old lab file");
+        // The staging folder does not exist: the rename fails.
+        let error = swap_in(&base.join("missing-staging"), &target).expect_err("must fail");
+        assert!(error.to_string().contains("staged lab"), "{error}");
+        // ...and the old lab is still there.
+        assert_eq!(
+            std::fs::read_to_string(target.join("lab.yml")).expect("old lab restored"),
+            "id: paynest\n"
+        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn stale_update_folders_are_cleaned_up() {
+        let dir = std::env::temp_dir().join(format!("bountylab-clean-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("temp dir");
+        // A .bak whose lab is missing is restored.
+        std::fs::create_dir_all(dir.join("lost.bak")).unwrap();
+        std::fs::write(dir.join("lost.bak").join("lab.yml"), "id: lost\n").unwrap();
+        // A .bak whose lab exists is deleted.
+        std::fs::create_dir_all(dir.join("kept")).unwrap();
+        std::fs::create_dir_all(dir.join("kept.bak")).unwrap();
+        // A stale staging folder is deleted.
+        std::fs::create_dir_all(dir.join(".x-staging")).unwrap();
+
+        cleanup_stale(&dir);
+
+        assert!(
+            dir.join("lost").join("lab.yml").exists(),
+            "old lab restored"
+        );
+        assert!(!dir.join("lost.bak").exists());
+        assert!(dir.join("kept").exists());
+        assert!(!dir.join("kept.bak").exists());
+        assert!(!dir.join(".x-staging").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn sha256_bytes_known_vector() {

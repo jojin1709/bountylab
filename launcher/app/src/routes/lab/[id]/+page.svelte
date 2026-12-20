@@ -57,7 +57,7 @@
   async function load() {
     if (!settings.labsDir || !id) return;
     try {
-      detail = await api.labDetail(settings.labsDir, id);
+      detail = await api.labDetail(id);
       labState = await api.labState(id).catch(() => 'unknown');
     } catch (error) {
       toast('error', errorText(error));
@@ -80,7 +80,7 @@
     busy = 'start';
     progressMsg = 'starting…';
     try {
-      await api.startLab(settings.labsDir, id);
+      await api.startLab(id);
       toast('ok', 'lab is running');
       await load();
     } catch (error) {
@@ -114,7 +114,7 @@
     busy = 'reset';
     progressMsg = 'resetting…';
     try {
-      await api.resetLab(settings.labsDir, id);
+      await api.resetLab(id);
       toast('ok', 'lab reset');
       await load();
     } catch (error) {
@@ -136,7 +136,7 @@
 
   async function revealHint() {
     try {
-      const hint = await api.revealHint(settings.labsDir, id);
+      const hint = await api.revealHint(id);
       if (hint) {
         toast('ok', `hint ${hint.index + 1}/${hint.total} revealed`);
         await load();
@@ -151,7 +151,7 @@
   async function submit() {
     if (!flagInput.trim()) return;
     try {
-      submitResult = await api.submitFlag(settings.labsDir, id, flagInput.trim());
+      submitResult = await api.submitFlag(id, flagInput.trim());
       if (submitResult.ok) {
         toast('ok', submitResult.message);
         flagInput = '';
@@ -166,7 +166,7 @@
 
   async function showReport() {
     try {
-      report = await api.reportTemplate(settings.labsDir, id);
+      report = await api.reportTemplate(id);
       tab = 'report';
     } catch (error) {
       toast('error', errorText(error));
@@ -175,7 +175,7 @@
 
   async function showSolution(giveUp: boolean) {
     try {
-      solution = await api.labSolution(settings.labsDir, id, giveUp);
+      solution = await api.labSolution(id, giveUp);
       await load();
     } catch (error) {
       toast('error', errorText(error));

@@ -44,7 +44,7 @@
       if (running) {
         toast('ok', await api.stopLab(lab.id));
       } else {
-        await api.startLab(settings.labsDir, lab.id);
+        await api.startLab(lab.id);
         toast('ok', `'${lab.name}' started`);
       }
       onchange?.();

@@ -94,6 +94,14 @@ pub enum LabError {
     #[error("could not find the home directory (USERPROFILE/HOME are both unset)")]
     HomeNotFound,
 
+    /// A per-lab runtime file (`~/.bountylab/run/<lab>/…`) could not be
+    /// written or removed.
+    #[error("failed to access the run directory {path}: {source}")]
+    RunDir {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+
     /// The lab index is malformed or has an unsupported version.
     #[error("invalid lab index: {detail}")]
     IndexParse { detail: String },

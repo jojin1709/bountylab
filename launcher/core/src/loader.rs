@@ -1,4 +1,7 @@
 //! Locates and loads labs from a `labs/` directory.
+//!
+//! Loading is tolerant: a broken lab is skipped with a warning, it never
+//! takes the whole folder down.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -25,21 +28,37 @@ pub fn find_labs_dir(start: &Path) -> Result<PathBuf, LabError> {
     }
 }
 
-/// Loads every lab in `labs_dir`.
+/// Loads every valid lab in `labs_dir` (invalid ones are skipped).
 ///
 /// * Directories starting with `_` or `.` are skipped (e.g. `_template`).
 /// * Directories without a `lab.yml` are skipped.
 /// * Labs are returned sorted by id.
-/// * Fails on the first invalid lab or on duplicate lab ids.
+/// * A lab whose `id` differs from its folder name, that fails validation,
+///   or that reuses an id, is skipped and reported as a warning.
 pub fn load_all(labs_dir: &Path) -> Result<Vec<Lab>, LabError> {
-    Ok(load_all_with_dirs(labs_dir)?
-        .into_iter()
-        .map(|(lab, _dir)| lab)
-        .collect())
+    Ok(scan_labs(labs_dir)?.0)
+}
+
+/// Like [`load_all`], but also returns the warnings for skipped labs.
+pub fn scan_labs(labs_dir: &Path) -> Result<(Vec<Lab>, Vec<String>), LabError> {
+    let (with_dirs, warnings) = scan_labs_with_dirs(labs_dir)?;
+    Ok((
+        with_dirs.into_iter().map(|(lab, _dir)| lab).collect(),
+        warnings,
+    ))
 }
 
 /// Like [`load_all`], but also returns the folder each lab lives in.
 pub fn load_all_with_dirs(labs_dir: &Path) -> Result<Vec<(Lab, PathBuf)>, LabError> {
+    Ok(scan_labs_with_dirs(labs_dir)?.0)
+}
+
+/// Valid labs (with their folders) plus one warning per skipped lab.
+pub type LabScan = (Vec<(Lab, PathBuf)>, Vec<String>);
+
+/// The full scan: valid labs with their folders, plus one warning per
+/// skipped lab.
+pub fn scan_labs_with_dirs(labs_dir: &Path) -> Result<LabScan, LabError> {
     let mut dirs: Vec<PathBuf> = fs::read_dir(labs_dir)
         .map_err(|source| LabError::Read {
             path: labs_dir.to_path_buf(),
@@ -57,22 +76,42 @@ pub fn load_all_with_dirs(labs_dir: &Path) -> Result<Vec<(Lab, PathBuf)>, LabErr
     dirs.sort();
 
     let mut labs: Vec<(Lab, PathBuf)> = Vec::new();
+    let mut warnings: Vec<String> = Vec::new();
     let mut seen: Vec<(String, PathBuf)> = Vec::new();
     for dir in dirs {
         let path = dir.join("lab.yml");
-        let lab = load_one(&path)?;
+        let folder = dir
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_string();
+        let lab = match load_one(&path) {
+            Ok(lab) => lab,
+            Err(error) => {
+                warnings.push(format!("skipping {folder}: {error}"));
+                continue;
+            }
+        };
+        if lab.id != folder {
+            warnings.push(format!(
+                "skipping {folder}: lab.yml declares id '{}' - the id must match the folder name",
+                lab.id
+            ));
+            continue;
+        }
         if let Some((_, other_path)) = seen.iter().find(|(id, _)| *id == lab.id) {
-            return Err(LabError::DuplicateLabId {
-                id: lab.id.clone(),
-                path: other_path.clone(),
-                other: path,
-            });
+            warnings.push(format!(
+                "skipping {folder}: duplicate lab id '{}' (already used by {})",
+                lab.id,
+                other_path.display()
+            ));
+            continue;
         }
         seen.push((lab.id.clone(), path));
         labs.push((lab, dir));
     }
     labs.sort_by(|a, b| a.0.id.cmp(&b.0.id));
-    Ok(labs)
+    Ok((labs, warnings))
 }
 
 /// Loads one lab by id, returning the lab and its folder.

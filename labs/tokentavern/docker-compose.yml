@@ -4,6 +4,10 @@
 services:
   web:
     build: ./src
+    # Read-only rootfs; uploads are the only writable folder (tmpfs).
+    read_only: true
+    tmpfs:
+      - /app/uploads:rw,size=32m,mode=1777
     ports:
       - "127.0.0.1:18090:8080"
     healthcheck:

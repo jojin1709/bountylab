@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use launcher_core::{LabError, find_labs_dir, load_all, load_one};
+use launcher_core::{LabError, find_labs_dir, load_all, load_one, scan_labs};
 
 fn fixture(rel: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -74,12 +74,19 @@ fn load_all_skips_underscore_and_non_lab_dirs() {
 }
 
 #[test]
-fn load_all_rejects_duplicate_lab_ids() {
-    let err = load_all(&fixture("dup-root")).unwrap_err();
-    assert!(matches!(err, LabError::DuplicateLabId { .. }), "got: {err}");
+fn load_all_skips_labs_whose_id_differs_from_the_folder() {
+    let (labs, warnings) = scan_labs(&fixture("dup-root")).expect("scan works");
+    assert!(labs.is_empty(), "both folders declare id 'dupe': {labs:?}");
+    assert_eq!(
+        warnings.len(),
+        2,
+        "one warning per skipped lab: {warnings:?}"
+    );
     assert!(
-        err.to_string().contains("duplicate lab id 'dupe'"),
-        "got: {err}"
+        warnings
+            .iter()
+            .all(|w| w.contains("must match the folder name")),
+        "{warnings:?}"
     );
 }
 

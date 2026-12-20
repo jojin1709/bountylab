@@ -187,6 +187,15 @@ impl Lab {
             problems.push("version: must be 1 or higher".to_string());
         }
 
+        // Ids used by BountyLab itself (the proxy and the template).
+        const RESERVED_IDS: [&str; 2] = ["proxy", "template"];
+        if RESERVED_IDS.contains(&self.id.as_str()) {
+            problems.push(format!(
+                "id: '{}' is reserved by BountyLab (use another id)",
+                self.id
+            ));
+        }
+
         if self.source == LabSource::Community {
             match self.author.as_deref().map(str::trim) {
                 Some(author) if !author.is_empty() => {
@@ -306,7 +315,7 @@ impl Lab {
 }
 
 /// Lowercase slug: `a-z`, `0-9`, dashes, must not start or end with a dash.
-fn is_slug(s: &str) -> bool {
+pub fn is_slug(s: &str) -> bool {
     !s.is_empty()
         && !s.starts_with('-')
         && !s.ends_with('-')
@@ -405,6 +414,20 @@ mod tests {
         assert_eq!(lab.author.as_deref(), Some("someone"));
         // Unknown source values are refused.
         assert!(serde_yaml::from_str::<Lab>(&yaml.replace("community", "evil")).is_err());
+    }
+
+    #[test]
+    fn reserved_ids_are_rejected() {
+        let mut lab = valid_lab();
+        for reserved in ["proxy", "template"] {
+            lab.id = reserved.to_string();
+            assert!(
+                lab.validate().iter().any(|p| p.contains("reserved")),
+                "{reserved} must be reserved"
+            );
+        }
+        lab.id = "my-proxy-lab".to_string();
+        assert_eq!(lab.validate(), Vec::<String>::new());
     }
 
     #[test]

@@ -23,7 +23,7 @@
       engine = await api.engineStatus();
       sys = await api.systemStatus().catch(() => null);
       try {
-        labs = await api.listLabs(settings.labsDir);
+        labs = await api.listLabs();
       } catch (error) {
         labsError = errorText(error);
       }

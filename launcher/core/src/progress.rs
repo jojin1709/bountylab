@@ -24,7 +24,6 @@ pub struct FoundBug {
 
 /// Progress for a single lab.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct LabProgress {
     /// Bug id → discovery record.
     #[serde(default)]
@@ -46,7 +45,6 @@ impl LabProgress {
 
 /// The whole progress file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
 pub struct Progress {
     /// Format version (currently 1).
     pub version: u32,
@@ -109,12 +107,24 @@ impl Progress {
             path: path.to_path_buf(),
             detail: source.to_string(),
         })?;
-        // Windows rename does not replace an existing file.
-        let _ = std::fs::remove_file(path);
+        // std::fs::rename replaces the target on Windows too.
         std::fs::rename(&tmp, path).map_err(|source| LabError::ProgressSave {
             path: path.to_path_buf(),
             detail: source.to_string(),
         })
+    }
+
+    /// Load, mutate and save under the cross-process lock, so the CLI and
+    /// the desktop app never overwrite each other's changes.
+    pub fn update_with<T>(
+        path: &Path,
+        mutate: impl FnOnce(&mut Progress) -> T,
+    ) -> Result<T, LabError> {
+        let _lock = ProgressLock::acquire(path, std::time::Duration::from_secs(3))?;
+        let mut progress = Self::load_from(path)?;
+        let result = mutate(&mut progress);
+        progress.save_to(path)?;
+        Ok(result)
     }
 
     /// Progress of one lab (empty when untouched).
@@ -171,6 +181,67 @@ impl Progress {
     /// Mark the lab's solution as unlocked (after completion or giving up).
     pub fn unlock_solution(&mut self, lab_id: &str) {
         self.lab_mut(lab_id).solution_unlocked = true;
+    }
+}
+
+/// A cross-process lock for the progress file (a lock file created with
+/// `create_new`). Dropping it removes the lock.
+pub struct ProgressLock {
+    path: PathBuf,
+}
+
+impl ProgressLock {
+    /// Acquire `<progress>.lock`, retrying briefly. A lock older than 30 s
+    /// is considered stale (a crashed process) and removed.
+    pub fn acquire(progress_path: &Path, timeout: std::time::Duration) -> Result<Self, LabError> {
+        let lock_path = progress_path.with_extension("json.lock");
+        if let Some(parent) = lock_path.parent() {
+            std::fs::create_dir_all(parent).map_err(|source| LabError::ProgressSave {
+                path: lock_path.clone(),
+                detail: source.to_string(),
+            })?;
+        }
+        let deadline = std::time::Instant::now() + timeout;
+        loop {
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&lock_path)
+            {
+                Ok(_) => return Ok(Self { path: lock_path }),
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
+                    let stale = std::fs::metadata(&lock_path)
+                        .and_then(|meta| meta.modified())
+                        .ok()
+                        .and_then(|modified| modified.elapsed().ok())
+                        .map(|age| age.as_secs() > 30)
+                        .unwrap_or(false);
+                    if stale {
+                        let _ = std::fs::remove_file(&lock_path);
+                        continue;
+                    }
+                    if std::time::Instant::now() >= deadline {
+                        return Err(LabError::ProgressSave {
+                            path: progress_path.to_path_buf(),
+                            detail: "another BountyLab process holds the progress lock".to_string(),
+                        });
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(50));
+                }
+                Err(e) => {
+                    return Err(LabError::ProgressSave {
+                        path: progress_path.to_path_buf(),
+                        detail: e.to_string(),
+                    });
+                }
+            }
+        }
+    }
+}
+
+impl Drop for ProgressLock {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
     }
 }
 
@@ -295,6 +366,41 @@ mod tests {
         assert_eq!(progress.lab("t").hints_revealed, 2);
         // Other labs are unaffected.
         assert_eq!(progress.lab("other").hints_revealed, 0);
+    }
+
+    #[test]
+    fn unknown_fields_are_tolerated() {
+        // Forward compatibility: a newer version may add fields.
+        let json = r#"{"version":1,"labs":{"t":{"found":{},"hints_revealed":1,"solution_unlocked":false,"future_field":true}},"new_top":1}"#;
+        let progress: Progress = serde_json::from_str(json).expect("unknown fields ignored");
+        assert_eq!(progress.lab("t").hints_revealed, 1);
+    }
+
+    #[test]
+    fn update_with_locks_and_merges() {
+        let dir = std::env::temp_dir().join(format!("bountylab-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("progress.json");
+        Progress::update_with(&path, |p| p.mark_found("t", "b1", 10)).expect("first");
+        Progress::update_with(&path, |p| p.mark_found("t", "b2", 20)).expect("second");
+        let loaded = Progress::load_from(&path).expect("load");
+        assert_eq!(loaded.lab("t").points(), 30);
+        // The lock file is gone afterwards.
+        assert!(!path.with_extension("json.lock").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_held_lock_makes_the_second_acquire_time_out() {
+        let dir = std::env::temp_dir().join(format!("bountylab-lock2-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let path = dir.join("progress.json");
+        let held = ProgressLock::acquire(&path, std::time::Duration::from_secs(1)).expect("lock");
+        let second = ProgressLock::acquire(&path, std::time::Duration::from_millis(200));
+        assert!(second.is_err(), "the second acquire must time out");
+        drop(held);
+        assert!(ProgressLock::acquire(&path, std::time::Duration::from_secs(1)).is_ok());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

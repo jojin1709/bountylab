@@ -3,6 +3,10 @@
 # or that skips the sandbox settings below.
 services:
   hello:
+    # Read-only root filesystem; the app may only write to tmpfs.
+    read_only: true
+    tmpfs:
+      - /tmp
     image: hashicorp/http-echo:1.0
     command: ["-listen=:5678", "-text=BountyLab hello lab is running on 127.0.0.1"]
     ports:

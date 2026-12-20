@@ -10,9 +10,13 @@ pub mod loader;
 pub mod process;
 pub mod progress;
 pub mod proxy;
+pub mod run;
 pub mod system;
 pub mod update;
 
 pub use error::LabError;
 pub use lab::{Account, Bug, Difficulty, Hint, Lab, LabSource, Scope, Severity};
-pub use loader::{find_lab, find_labs_dir, load_all, load_all_with_dirs, load_one};
+pub use loader::{
+    LabScan, find_lab, find_labs_dir, load_all, load_all_with_dirs, load_one, scan_labs,
+    scan_labs_with_dirs,
+};

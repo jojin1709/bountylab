@@ -3,6 +3,11 @@
 # or that skips the sandbox settings below.
 services:
   web:
+    # Read-only rootfs; only the runtime dirs are writable.
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /app/uploads:rw,size=32m,mode=1777
     build: ./src
     ports:
       - "127.0.0.1:18099:8080"

@@ -4,6 +4,12 @@
 services:
   web:
     build: ./nginx
+    # nginx only needs its runtime dirs (read-only rootfs).
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
     ports:
       - "127.0.0.1:18106:80"
     depends_on:
@@ -20,6 +26,10 @@ services:
   app:
     build: ./app
     networks: [internal]
+    # Read-only rootfs; the API has no writable state.
+    read_only: true
+    tmpfs:
+      - /tmp
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
     pids_limit: 128

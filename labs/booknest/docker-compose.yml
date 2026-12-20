@@ -4,6 +4,10 @@
 services:
   web:
     build: ./src
+    # Read-only rootfs; the app only talks to the database.
+    read_only: true
+    tmpfs:
+      - /tmp
     ports:
       - "127.0.0.1:18084:3000"
     networks: [default, internal]
@@ -26,6 +30,11 @@ services:
   db:
     image: postgres:16-alpine
     networks: [internal]
+    # Read-only rootfs; the data directory stays a persistent volume.
+    read_only: true
+    tmpfs:
+      - /var/run/postgresql
+      - /tmp
     environment:
       POSTGRES_USER: booknest
       POSTGRES_PASSWORD: booknest-dev-pw

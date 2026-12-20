@@ -3,6 +3,10 @@
 # or that skips the sandbox settings below.
 services:
   web:
+    # Read-only root filesystem; the app may only write to tmpfs.
+    read_only: true
+    tmpfs:
+      - /tmp
     build: ./src
     ports:
       - "127.0.0.1:18088:8080"

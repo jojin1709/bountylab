@@ -6,6 +6,10 @@
 # blog  = the abandoned third-party widget host anyone can claim (18105)
 services:
   vault:
+    # Read-only rootfs; only temporary dirs are writable.
+    read_only: true
+    tmpfs:
+      - /tmp
     build: ./src
     ports:
       - "127.0.0.1:18104:8080"
