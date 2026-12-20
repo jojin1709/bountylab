@@ -15,9 +15,10 @@ on:
       - ".github/workflows/labs.yml"
   workflow_dispatch:
 
+# Least privilege by default: every job only reads. Jobs that need more
+# (GHCR push, release upload) ask for it explicitly below.
 permissions:
-  contents: write
-  packages: write
+  contents: read
 
 concurrency:
   group: labs-publish
@@ -56,6 +57,10 @@ jobs:
   build:
     needs: policy
     runs-on: ubuntu-latest
+    # Pushes the lab images to GHCR.
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
@@ -161,6 +166,9 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     environment: signing
+    # The signing job needs no write access at all.
+    permissions:
+      contents: read
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
@@ -198,6 +206,9 @@ jobs:
   publish:
     needs: sign
     runs-on: ubuntu-latest
+    # Creates/updates the labs-latest release.
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
