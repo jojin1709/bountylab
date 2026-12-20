@@ -1,0 +1,14 @@
+# Normalize line endings: LF in the repository, checkout default per platform.
+* text=auto eol=lf
+
+# Windows-only binaries and generated assets are never converted.
+*.png binary
+*.ico binary
+*.icns binary
+*.bmp binary
+*.wav binary
+*.mp3 binary
+*.exe binary
+*.msi binary
+*.zip binary
+*.gz binary
