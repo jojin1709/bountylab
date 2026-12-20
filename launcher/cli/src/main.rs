@@ -961,7 +961,6 @@ fn hint(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
 fn submit(labs_dir: &Path, id: &str, flag: &str) -> anyhow::Result<()> {
     let (lab, _lab_dir) = load_lab(labs_dir, id)?;
     let path = progress_path()?;
-    let mut store = progress::Progress::load_from(&path)?;
 
     let Some(bug) = progress::match_flag(&lab, flag) else {
         anyhow::bail!(
@@ -969,11 +968,16 @@ fn submit(labs_dir: &Path, id: &str, flag: &str) -> anyhow::Result<()> {
             lab.name
         );
     };
-    if !store.mark_found(&lab.id, &bug.id, bug.points) {
+    // Locked read-modify-write: the GUI may be writing the same file.
+    let (newly_found, lab_progress, complete) = progress::Progress::update_with(&path, |store| {
+        let newly_found = store.mark_found(&lab.id, &bug.id, bug.points);
+        let lab_progress = store.lab(&lab.id);
+        (newly_found, lab_progress, store.lab_complete(&lab))
+    })?;
+    if !newly_found {
         println!("{} bug '{}' was already found", tick(), bug.id);
         return Ok(());
     }
-    store.save_to(&path)?;
 
     println!(
         "{} correct flag! {} '{}' (+{} points)",
@@ -982,7 +986,6 @@ fn submit(labs_dir: &Path, id: &str, flag: &str) -> anyhow::Result<()> {
         bug.id,
         bug.points
     );
-    let lab_progress = store.lab(&lab.id);
     println!(
         "  '{}': {}/{} bugs found, {} points",
         lab.name,
@@ -990,7 +993,7 @@ fn submit(labs_dir: &Path, id: &str, flag: &str) -> anyhow::Result<()> {
         lab.bugs.len(),
         lab_progress.points()
     );
-    if store.lab_complete(&lab) {
+    if complete {
         println!(
             "{} lab complete! run `bountylab solution {}` for the writeup",
             tick(),
@@ -1003,7 +1006,7 @@ fn submit(labs_dir: &Path, id: &str, flag: &str) -> anyhow::Result<()> {
 fn solution(labs_dir: &Path, id: &str, give_up: bool, yes: bool) -> anyhow::Result<()> {
     let (lab, lab_dir) = load_lab(labs_dir, id)?;
     let path = progress_path()?;
-    let mut store = progress::Progress::load_from(&path)?;
+    let store = progress::Progress::load_from(&path)?;
 
     let file = lab_dir.join("solution.md");
     if !file.is_file() {
@@ -1032,8 +1035,8 @@ fn solution(labs_dir: &Path, id: &str, give_up: bool, yes: bool) -> anyhow::Resu
         }
     }
 
-    store.unlock_solution(&lab.id);
-    store.save_to(&path)?;
+    // Locked write: record the unlock.
+    progress::Progress::update_with(&path, |store| store.unlock_solution(&lab.id))?;
     let text = std::fs::read_to_string(&file)?;
     println!("{text}");
     Ok(())

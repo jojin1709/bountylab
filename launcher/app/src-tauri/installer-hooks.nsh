@@ -1,21 +1,24 @@
 ; BountyLab NSIS installer hooks (see bundle.windows.nsis.installerHooks).
 ;
-; PATH is NOT edited with NSIS string variables anymore: NSIS strings are
-; limited to 1024 characters (a long PATH would be truncated), and the old
-; StrRep-based removal could delete $INSTDIR when it appeared inside another
-; entry. Instead a tiny PowerShell script is written to $PLUGINSDIR at
-; install time and run with [Environment]::SetEnvironmentVariable, which
-; handles long values and exact entry matching.
+; PATH is NOT edited with NSIS string variables: NSIS strings are limited to
+; 1024 characters (a long PATH would be truncated), and the old StrRep-based
+; removal could delete $INSTDIR when it appeared inside another entry.
+; Instead, each hook writes its own small PowerShell script to $PLUGINSDIR
+; and runs it. The script edits the registry key directly:
+;   - OpenSubKey(Environment, writable)
+;   - GetValue('Path', '', DoNotExpandEnvironmentNames)  (keeps %VARS% as-is)
+;   - exact entry matching (no substring removal)
+;   - SetValue('Path', ..., ExpandString)                  (keeps REG_EXPAND_SZ)
+; HKLM for per-machine installs, HKCU otherwise.
 ;
 ; NSIS_HOOK_POSTINSTALL:
 ;   - adds the install directory (which contains bountylab.exe) to PATH
-;   - checks for docker.exe / podman.exe and offers to install Docker
-;     Desktop via winget when neither is present
+;   - offers to install Docker Desktop via winget when Docker is missing
 ; NSIS_HOOK_PREUNINSTALL:
 ;   - removes exactly that PATH entry again
 ;
 ; `${INSTALLMODE}` is Tauri's compile-time define ("currentUser",
-; "perMachine" or "both"); the PATH hive follows it.
+; "perMachine" or "both").
 
 !include LogicLib.nsh
 
@@ -26,24 +29,30 @@
     StrCpy $R1 "User"
   !endif
 
-  ; --- 1. Put the CLI on PATH (PowerShell, no 1024-char limit) ----------
+  ; --- 1. Put the CLI on PATH (registry edit in PowerShell) ------------
   DetailPrint "Adding $INSTDIR to PATH…"
   FileOpen $R2 "$PLUGINSDIR\path-add.ps1" w
   FileWrite $R2 "$$scope = '$R1'$\r$\n"
   FileWrite $R2 "$$dir = '$INSTDIR'$\r$\n"
-  FileWrite $R2 "$$p = [Environment]::GetEnvironmentVariable('Path', $$scope)$\r$\n"
+  FileWrite $R2 "if ($$scope -eq 'Machine') {$\r$\n"
+  FileWrite $R2 "  $$key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager\Environment', $$true)$\r$\n"
+  FileWrite $R2 "} else {$\r$\n"
+  FileWrite $R2 "  $$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $$true)$\r$\n"
+  FileWrite $R2 "}$\r$\n"
+  FileWrite $R2 "$$p = [string]$$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)$\r$\n"
   FileWrite $R2 "$$entries = @($$p -split ';' | Where-Object { $$_ -ne '' })$\r$\n"
   FileWrite $R2 "if ($$entries -notcontains $$dir) {$\r$\n"
   FileWrite $R2 "  $$entries += $$dir$\r$\n"
-  FileWrite $R2 "  [Environment]::SetEnvironmentVariable('Path', ($$entries -join ';'), $$scope)$\r$\n"
+  FileWrite $R2 "  $$key.SetValue('Path', ($$entries -join ';'), [Microsoft.Win32.RegistryValueKind]::ExpandString)$\r$\n"
   FileWrite $R2 "}$\r$\n"
+  FileWrite $R2 "$$key.Close()$\r$\n"
   FileClose $R2
   nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\path-add.ps1"'
   Pop $R3
   ${If} $R3 != "0"
     DetailPrint "PATH update skipped (PowerShell exit $R3) - add $INSTDIR manually if you need bountylab on PATH"
   ${EndIf}
-  ; Tell already-running processes (Explorer, terminals) about it.
+  ; Tell already-running processes (Explorer, terminals) about the change.
   SendMessage 0xFFFF 0x001A 0 "STR:Environment" /TIMEOUT=1000
 
   ; --- 2. Docker / Podman check ----------------------------------------
@@ -82,13 +91,19 @@
     StrCpy $R1 "User"
   !endif
 
-  ; --- remove exactly this PATH entry (reverses POSTINSTALL) ------------
+  ; --- remove exactly this PATH entry (the uninstaller writes its own copy)
   FileOpen $R2 "$PLUGINSDIR\path-remove.ps1" w
   FileWrite $R2 "$$scope = '$R1'$\r$\n"
   FileWrite $R2 "$$dir = '$INSTDIR'$\r$\n"
-  FileWrite $R2 "$$p = [Environment]::GetEnvironmentVariable('Path', $$scope)$\r$\n"
+  FileWrite $R2 "if ($$scope -eq 'Machine') {$\r$\n"
+  FileWrite $R2 "  $$key = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager\Environment', $$true)$\r$\n"
+  FileWrite $R2 "} else {$\r$\n"
+  FileWrite $R2 "  $$key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $$true)$\r$\n"
+  FileWrite $R2 "}$\r$\n"
+  FileWrite $R2 "$$p = [string]$$key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)$\r$\n"
   FileWrite $R2 "$$entries = @($$p -split ';' | Where-Object { $$_ -ne '' -and $$_ -ne $$dir })$\r$\n"
-  FileWrite $R2 "[Environment]::SetEnvironmentVariable('Path', ($$entries -join ';'), $$scope)$\r$\n"
+  FileWrite $R2 "$$key.SetValue('Path', ($$entries -join ';'), [Microsoft.Win32.RegistryValueKind]::ExpandString)$\r$\n"
+  FileWrite $R2 "$$key.Close()$\r$\n"
   FileClose $R2
   nsExec::ExecToLog 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\path-remove.ps1"'
   Pop $R3

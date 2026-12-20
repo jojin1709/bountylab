@@ -78,11 +78,6 @@ fn progress_store() -> Result<progress::Progress, String> {
     progress::Progress::load_from(&path).map_err(err)
 }
 
-fn save_progress(store: &progress::Progress) -> Result<(), String> {
-    let path = progress::Progress::default_path().map_err(err)?;
-    store.save_to(&path).map_err(err)
-}
-
 #[derive(Clone, Serialize)]
 struct ProgressEvent {
     action: String,
@@ -504,11 +499,13 @@ pub async fn lab_logs(id: String, tail: usize) -> Result<String, String> {
 pub async fn reveal_hint(state: tauri::State<'_, ExitState>, id: String) -> Result<Option<HintView>, String> {
     let labs_dir = state.labs_dir();
     let (lab, _dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
-    let mut store = progress_store()?;
-    let Some((index, total)) = store.reveal_hint(&lab) else {
+    let path = progress::Progress::default_path().map_err(err)?;
+    // Locked read-modify-write: the CLI may be writing the same file.
+    let revealed = progress::Progress::update_with(&path, |store| store.reveal_hint(&lab))
+        .map_err(err)?;
+    let Some((index, total)) = revealed else {
         return Ok(None);
     };
-    save_progress(&store)?;
     let hint = &lab.hints[index];
     Ok(Some(HintView {
         index,
@@ -526,32 +523,42 @@ pub async fn submit_flag(
 ) -> Result<SubmitResult, String> {
     let labs_dir = state.labs_dir();
     let (lab, _dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
-    let mut store = progress_store()?;
+    let path = progress::Progress::default_path().map_err(err)?;
     let total = lab.bugs.len();
     let Some(bug) = progress::match_flag(&lab, &flag) else {
+        let found = progress_store()?.lab(&lab.id).found.len();
         return Ok(SubmitResult {
             ok: false,
             message: "wrong flag (no bug matches it)".to_string(),
             bug: None,
             points: 0,
-            found: store.lab(&lab.id).found.len(),
+            found,
             total,
             lab_complete: false,
         });
     };
-    if !store.mark_found(&lab.id, &bug.id, bug.points) {
+    // Locked read-modify-write (CLI + GUI share the file).
+    let (newly_found, found, lab_complete) =
+        progress::Progress::update_with(&path, |store| {
+            let newly_found = store.mark_found(&lab.id, &bug.id, bug.points);
+            (
+                newly_found,
+                store.lab(&lab.id).found.len(),
+                store.lab_complete(&lab),
+            )
+        })
+        .map_err(err)?;
+    if !newly_found {
         return Ok(SubmitResult {
             ok: true,
             message: format!("bug '{}' was already found", bug.id),
             bug: Some(bug.id.clone()),
             points: 0,
-            found: store.lab(&lab.id).found.len(),
+            found,
             total,
-            lab_complete: store.lab_complete(&lab),
+            lab_complete,
         });
     }
-    save_progress(&store)?;
-    let found = store.lab(&lab.id).found.len();
     Ok(SubmitResult {
         ok: true,
         message: format!("correct flag! +{} points", bug.points),
@@ -559,7 +566,7 @@ pub async fn submit_flag(
         points: bug.points,
         found,
         total,
-        lab_complete: store.lab_complete(&lab),
+        lab_complete,
     })
 }
 
@@ -567,7 +574,7 @@ pub async fn submit_flag(
 pub async fn lab_solution(state: tauri::State<'_, ExitState>, id: String, give_up: bool) -> Result<String, String> {
     let labs_dir = state.labs_dir();
     let (lab, lab_dir) = find_lab(Path::new(&labs_dir), &id).map_err(err)?;
-    let mut store = progress_store()?;
+    let store = progress_store()?;
     let file = lab_dir.join("solution.md");
     if !file.is_file() {
         return Err(format!("no solution.md for lab '{}'", lab.id));
@@ -581,8 +588,10 @@ pub async fn lab_solution(state: tauri::State<'_, ExitState>, id: String, give_u
             lab.bugs.len()
         ));
     }
-    store.unlock_solution(&lab.id);
-    save_progress(&store)?;
+    // Locked write: record the unlock.
+    let path = progress::Progress::default_path().map_err(err)?;
+    progress::Progress::update_with(&path, |store| store.unlock_solution(&lab.id))
+        .map_err(err)?;
     std::fs::read_to_string(&file).map_err(err)
 }
 
