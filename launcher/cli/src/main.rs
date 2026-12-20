@@ -925,12 +925,12 @@ fn progress_path() -> anyhow::Result<PathBuf> {
 fn hint(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
     let (lab, _lab_dir) = load_lab(labs_dir, id)?;
     let path = progress_path()?;
-    let mut store = progress::Progress::load_from(&path)?;
+    // Locked read-modify-write: the GUI may be writing the same file.
+    let revealed = progress::Progress::update_with(&path, |store| store.reveal_hint(&lab))?;
 
-    match store.reveal_hint(&lab) {
+    match revealed {
         Some((index, total)) => {
             let hint = &lab.hints[index];
-            store.save_to(&path)?;
             println!(
                 "{} hint {} of {} for '{}' (bug: {})",
                 tick(),
@@ -951,7 +951,7 @@ fn hint(labs_dir: &Path, id: &str) -> anyhow::Result<()> {
             "{} no more hints for '{}' ({} of {} revealed)",
             tick(),
             lab.name,
-            store.lab(&lab.id).hints_revealed,
+            lab.hints.len(),
             lab.hints.len()
         ),
     }

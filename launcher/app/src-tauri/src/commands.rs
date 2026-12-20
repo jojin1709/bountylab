@@ -272,17 +272,40 @@ pub fn resolve_labs_dir(app: &AppHandle) -> String {
     }
     if let Ok(home) = progress::home_dir() {
         let user_labs = home.join(".bountylab").join("labs");
-        if !user_labs.exists()
-            && let Ok(resource) = app.path().resource_dir()
-        {
+        if let Ok(resource) = app.path().resource_dir() {
             let bundled = resource.join("labs");
             if bundled.is_dir() {
-                let _ = copy_dir(&bundled, &user_labs);
+                refresh_bundled_labs(&bundled, &user_labs);
             }
         }
         return user_labs.display().to_string();
     }
     "labs".to_string()
+}
+
+/// Copies the bundled labs on first run, and refreshes the infrastructure
+/// folders (`_proxy`, `_template`) whenever the app version changes. The
+/// version that last did this is stored in `.bundled-version`.
+fn refresh_bundled_labs(bundled: &Path, user_labs: &Path) {
+    let version_file = user_labs.join(".bundled-version");
+    let current = env!("CARGO_PKG_VERSION");
+
+    if !user_labs.exists() {
+        let _ = copy_dir(bundled, user_labs);
+    } else {
+        let stored = std::fs::read_to_string(&version_file).ok();
+        if stored.as_deref().map(str::trim) != Some(current) {
+            for folder in ["_proxy", "_template"] {
+                let from = bundled.join(folder);
+                let to = user_labs.join(folder);
+                if from.is_dir() {
+                    let _ = std::fs::remove_dir_all(&to);
+                    let _ = copy_dir(&from, &to);
+                }
+            }
+        }
+    }
+    let _ = std::fs::write(&version_file, current);
 }
 
 /// Recursively copy a directory (used to seed the user's labs folder from
