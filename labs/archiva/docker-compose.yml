@@ -4,6 +4,13 @@
 services:
   web:
     build: ./src
+    # Read-only rootfs; only the runtime folders are writable (tmpfs).
+    read_only: true
+    tmpfs:
+      # Extracted documents (served), job scripts (executed), multer temp.
+      - /app/docs:rw,size=64m,mode=1777
+      - /app/jobs:rw,size=64m,mode=1777
+      - /app/tmp:rw,size=64m,mode=1777
     ports:
       - "127.0.0.1:18102:8080"
     healthcheck:

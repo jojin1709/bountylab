@@ -29,7 +29,20 @@ application code was not modified, only the runtime configuration).
 
 ## Batch 2 - labs that write files
 
-(pending)
+| Lab | Port | start | HTTP | stop | non-root | read-only | tmpfs | Intentional bug still reproducible |
+|---|---|---|---|---|---|---|---|---|
+| docdrop | 18086 | ✅ | 200 | ✅ | ✅ `USER node` | ✅ | `/app/uploads`, `/app/plugins` (mode 1777) | ✅ upload → plugin RCE → flag |
+| archiva | 18102 | ✅ | 200 | ✅ | ✅ `USER node` | ✅ | `/app/docs`, `/app/jobs`, `/app/tmp` (1777) | ✅ zip-slip → job RCE → flag |
+| tokentavern | 18090 | ✅ | 200 | ✅ | ✅ `USER node` | ✅ | `/app/uploads` (1777) | ✅ alg=none admin flag; uploads still work |
+| shopkart | 18083 | ✅ | 200 | ✅ | ✅ `USER node` | ✅ | `/tmp` | ✅ order IDOR → flag |
+| devwiki | 18089 | ✅ | 200 | ✅ | n/a (Apache root master, standard image) | ✅ | `/var/www/html` (seeded from `/opt/devwiki-template`, 1777), `/var/run/apache2`, `/var/lock/apache2`, `/var/log/apache2`, `/tmp` | ✅ LFI, webshell (object injection), command injection |
+
+Notes:
+- docdrop/archiva keep their upload folders on tmpfs: uploaded files are
+  ephemeral by design (a restart resets the lab).
+- devwiki's document root is a tmpfs seeded at startup, so the webshell bug
+  still works while the rest of the filesystem stays read-only. `cp -a` was
+  replaced with `cp -r` (ownership preservation needs capabilities we drop).
 
 ## Batch 3 - database-backed labs (paynest, booknest, mongonest)
 
@@ -45,5 +58,7 @@ application code was not modified, only the runtime configuration).
 
 ## Summary
 
-- Tested: 6 of 25
+- Tested: 11 of 25 (batch 1: 6, batch 2: 5)
 - Failing: 0
+- `bountylab doctor` on the repo labs: all 25 labs valid, every check passed
+- `cargo test --workspace`: 92 tests pass (the policy test renders every lab)
