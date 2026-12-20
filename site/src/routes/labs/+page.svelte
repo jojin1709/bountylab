@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { base } from '$app/paths';
+  import { resolve } from '$app/paths';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -45,7 +45,7 @@
     {:else}
       <div class="grid">
         {#each filtered as lab (lab.id)}
-          <a class="lab" href="{base}/labs/{lab.id}">
+          <a class="lab" href={resolve('/labs/[id]', { id: lab.id })}>
             <div class="lab-head">
               <div>
                 <div class="lab-company">{lab.company}</div>

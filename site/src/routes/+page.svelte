@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { base } from '$app/paths';
+  import { resolve } from '$app/paths';
 </script>
 
 <svelte:head>
@@ -20,8 +20,8 @@
       <code>127.0.0.1</code> only.
     </p>
     <div class="btn-row">
-      <a class="btn btn-dark" href="{base}/labs">Browse labs<span class="pip"></span></a>
-      <a class="btn btn-light" href="{base}/download">Get BountyLab</a>
+      <a class="btn btn-dark" href="{resolve('/labs')}">Browse labs<span class="pip"></span></a>
+      <a class="btn btn-light" href="{resolve('/download')}">Get BountyLab</a>
     </div>
   </div>
   <div class="hero-art">

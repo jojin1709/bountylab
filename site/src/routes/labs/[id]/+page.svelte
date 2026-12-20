@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { base } from '$app/paths';
+  import { asset, resolve } from '$app/paths';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -13,7 +13,7 @@
 
 <section class="page">
   <div class="wrap">
-    <a class="back" href="{base}/labs">← All labs</a>
+    <a class="back" href={resolve('/labs')}>← All labs</a>
 
     <header class="lab-head">
       <div>
@@ -31,7 +31,7 @@
           {/if}
         </div>
       </div>
-      <img class="logo" src="{base}/icon-512.png" alt="" />
+      <img class="logo" src={asset('icon-512.png')} alt="" />
     </header>
 
     <div class="cols">
